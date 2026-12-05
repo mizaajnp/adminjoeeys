@@ -3,7 +3,7 @@ import { getData, updatePaths } from "@/lib/firebase/rtdb";
 import { getAllProducts, getProductById } from "@/lib/services/productService";
 import { getOrderById, setOrderStatus } from "@/lib/services/orderService";
 import { checkoutForTelegramUser, getPaymentByOrderId } from "@/lib/services/paymentService";
-import { syncQrisgateOrder } from "@/lib/services/qrisgateService";
+import { processQrisgateFulfillmentForOrder, syncQrisgateOrder } from "@/lib/services/qrisgateService";
 import { QrisgateError } from "@/lib/payment/qrisgate";
 import { decodeQrisImage } from "@/lib/telegram/qrImage";
 import type { TelegramUser, Order, Product } from "@/types/database";
@@ -431,6 +431,7 @@ bot.callbackQuery(/^chk_(.+)$/, async (ctx) => {
   if (order.status === "PAYMENT_PENDING" && payment?.provider === "QRISGATE") {
     try {
       await syncQrisgateOrder(orderId);
+      await processQrisgateFulfillmentForOrder(orderId);
       order = (await getOrderById(orderId)) || order;
     } catch {
       await ctx.reply("Status gateway belum dapat diperbarui. Status terakhir dari database ditampilkan di bawah; coba lagi sebentar.");

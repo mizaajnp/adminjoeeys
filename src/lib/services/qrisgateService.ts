@@ -111,26 +111,34 @@ async function applyStatus(
   }
 }
 
+async function processInboxKey(key: string, preloadedEntry?: InboxEntry): Promise<boolean> {
+  const entry = preloadedEntry || await getData<InboxEntry>(`qrisgateInbox/${key}`);
+  if (!entry || entry.processedAt) return false;
+  let processed = false;
+  await withPaymentLock(entry.payload.external_order_id, async () => {
+    const latest = await getData<InboxEntry>(`qrisgateInbox/${key}`);
+    if (!latest || latest.processedAt) return;
+    const order = await getOrderById(latest.payload.external_order_id);
+    const payment = order ? await getPaymentByOrderId(order.orderId) : null;
+    if (!order || !payment) throw new Error("QRISGate order/payment belum tersedia");
+    if (payment.provider !== "QRISGATE") throw new Error("Provider pesanan berbeda");
+    await applyStatus(order, payment, {
+      ...latest.payload,
+      status: latest.payload.event === "payment.paid" ? "PAID" : latest.payload.event === "payment.expired" ? "EXPIRED" : "CANCELLED",
+    });
+    await updatePaths({ [`qrisgateInbox/${key}/processedAt`]: Date.now() });
+    processed = true;
+  });
+  return processed;
+}
+
 export async function processQrisgateInbox(): Promise<number> {
   const inbox = await getUnprocessedEvents<InboxEntry>();
   let count = 0;
   for (const [key, entry] of Object.entries(inbox)) {
     if (entry.processedAt) continue;
     try {
-      await withPaymentLock(entry.payload.external_order_id, async () => {
-        const latest = await getData<InboxEntry>(`qrisgateInbox/${key}`);
-        if (latest?.processedAt) return;
-        const order = await getOrderById(entry.payload.external_order_id);
-        const payment = order ? await getPaymentByOrderId(order.orderId) : null;
-        if (!order || !payment) throw new Error("QRISGate order/payment belum tersedia");
-        if (payment.provider !== "QRISGATE") throw new Error("Provider pesanan berbeda");
-        await applyStatus(order, payment, {
-          ...entry.payload,
-          status: entry.payload.event === "payment.paid" ? "PAID" : entry.payload.event === "payment.expired" ? "EXPIRED" : "CANCELLED",
-        });
-        await updatePaths({ [`qrisgateInbox/${key}/processedAt`]: Date.now() });
-        count++;
-      });
+      if (await processInboxKey(key, entry)) count++;
     } catch (error) {
       if (!(error instanceof Error && error.message === "PAYMENT_BUSY")) console.error("[QRISGATE_INBOX_RETRY]", key, error);
     }
@@ -149,26 +157,38 @@ export async function syncQrisgateOrder(orderId: string): Promise<QrisgateTransa
   });
 }
 
+export async function processQrisgateFulfillmentForOrder(orderId: string): Promise<boolean> {
+  let processed = false;
+  await withPaymentLock(orderId, async () => {
+    const order = await getOrderById(orderId);
+    if (!order) return;
+    if (order.status === "COMPLETED") {
+      await updatePaths({ [`qrisgateFulfillmentJobs/${orderId}`]: null });
+      return;
+    }
+    if (!["PAID", "FULFILLING"].includes(order.status)) return;
+    const { executeFulfillment } = await import("./fulfillmentService");
+    const result: FulfillmentRecord = await executeFulfillment(orderId);
+    if (["SENT", "FAILED", "MANUAL_REVIEW"].includes(result.status)) {
+      await updatePaths({ [`qrisgateFulfillmentJobs/${orderId}`]: null });
+    }
+    processed = true;
+  });
+  return processed;
+}
+
+export async function processQrisgateEventNow(eventId: string, orderId: string): Promise<void> {
+  const key = createHash("sha256").update(eventId).digest("hex");
+  await processInboxKey(key);
+  await processQrisgateFulfillmentForOrder(orderId);
+}
+
 export async function processQrisgateFulfillments(): Promise<number> {
   const jobs = await getData<Record<string, FulfillmentJob>>("qrisgateFulfillmentJobs") || {};
   let count = 0;
   for (const orderId of Object.keys(jobs)) {
     try {
-      await withPaymentLock(orderId, async () => {
-        const order = await getOrderById(orderId);
-        if (!order) return;
-        if (order.status === "COMPLETED") {
-          await updatePaths({ [`qrisgateFulfillmentJobs/${orderId}`]: null });
-          return;
-        }
-        if (!["PAID", "FULFILLING"].includes(order.status)) return;
-        const { executeFulfillment } = await import("./fulfillmentService");
-        const result: FulfillmentRecord = await executeFulfillment(orderId);
-        if (["SENT", "FAILED", "MANUAL_REVIEW"].includes(result.status)) {
-          await updatePaths({ [`qrisgateFulfillmentJobs/${orderId}`]: null });
-        }
-        count++;
-      });
+      if (await processQrisgateFulfillmentForOrder(orderId)) count++;
     } catch (error) {
       if (!(error instanceof Error && error.message === "PAYMENT_BUSY")) console.error("[QRISGATE_FULFILLMENT_RETRY]", orderId, error);
     }

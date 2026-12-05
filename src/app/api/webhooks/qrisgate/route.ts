@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { QrisgateEventSchema, verifyQrisgateSignature } from "@/lib/payment/qrisgate";
-import { enqueueQrisgateEvent } from "@/lib/services/qrisgateService";
+import { enqueueQrisgateEvent, processQrisgateEventNow } from "@/lib/services/qrisgateService";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,19 +21,38 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: "Invalid event payload" }, { status: 400 });
   const eventId = parsed.data.event_id || request.headers.get("x-qrisgate-delivery-id");
   if (!eventId || eventId.length > 256) return NextResponse.json({ error: "Event/delivery ID wajib" }, { status: 400 });
+
+  let created = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const created = await Promise.race([
+    created = await Promise.race([
       enqueueQrisgateEvent(eventId, parsed.data),
       new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("Inbox timeout")), 3_500); }),
     ]);
-    return NextResponse.json({ received: true, duplicate: !created });
   } catch {
     // Never ACK an event before it is saved: let QRISGate retry a DB outage.
     return NextResponse.json({ error: "Inbox unavailable, please retry" }, { status: 503 });
   } finally {
     if (timer) clearTimeout(timer);
   }
+
+  // Best-effort inline delivery for serverless (Vercel) deployments without a separate worker.
+  // Any interrupted step stays in qrisgateInbox / qrisgateFulfillmentJobs for cron fallback.
+  if (created) {
+    let inlineTimer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        processQrisgateEventNow(eventId, parsed.data.external_order_id),
+        new Promise<void>((resolve) => { inlineTimer = setTimeout(resolve, 5_000); }),
+      ]);
+    } catch (error) {
+      console.error("[QRISGATE_WEBHOOK_INLINE_RETRY]", eventId, error);
+    } finally {
+      if (inlineTimer) clearTimeout(inlineTimer);
+    }
+  }
+
+  return NextResponse.json({ received: true, duplicate: !created });
 }
 
 export async function GET() {

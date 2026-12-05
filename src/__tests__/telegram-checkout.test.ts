@@ -13,7 +13,10 @@ vi.mock("@/lib/services/orderService", () => ({
 vi.mock("@/lib/services/paymentService", () => ({
   checkoutForTelegramUser: vi.fn(), getPaymentByOrderId: vi.fn(),
 }));
-vi.mock("@/lib/services/qrisgateService", () => ({ syncQrisgateOrder: vi.fn() }));
+vi.mock("@/lib/services/qrisgateService", () => ({
+  syncQrisgateOrder: vi.fn(),
+  processQrisgateFulfillmentForOrder: vi.fn(),
+}));
 
 import { bot } from "@/lib/telegram/bot";
 import { checkoutForTelegramUser } from "@/lib/services/paymentService";

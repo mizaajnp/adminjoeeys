@@ -141,13 +141,10 @@ describe("QRISGate checkout → webhook → durable worker → Telegram", () => 
     await expect(makeOrder()).rejects.toMatchObject({ status });
     expect(Object.values(memory.read("orders"))[0]).toMatchObject({ status: "CANCELLED" });
   });
-  it("acknowledges a durable webhook before doing fulfillment, then confirms in Telegram once", async () => {
+  it("persists a durable webhook, delivers inline immediately once, and deduplicates retries", async () => {
     const { order } = await makeOrder();
     const response = await webhook(signedRequest(paidEvent(order.orderId)));
     expect(response.status).toBe(200);
-    expect(bot.api.sendMessage).not.toHaveBeenCalled();
-    expect(memory.read(`orders/${order.orderId}/status`)).toBe("PAYMENT_PENDING");
-    await runPaymentWorkerTick();
     expect(memory.read(`orders/${order.orderId}/status`)).toBe("COMPLETED");
     expect((await getPaymentByOrderId(order.orderId))?.status).toBe("PAID");
     expect(memory.read(`orders/${order.orderId}/paidAt`)).toBeTruthy();
@@ -157,6 +154,21 @@ describe("QRISGate checkout → webhook → durable worker → Telegram", () => 
     expect(await duplicate.json()).toMatchObject({ duplicate: true });
     await runPaymentWorkerTick();
     expect(bot.api.sendMessage).toHaveBeenCalledTimes(1);
+  });
+  it("still returns 200 when inline Telegram delivery fails after durable inbox write, allowing retry", async () => {
+    const { order } = await makeOrder();
+    vi.mocked(bot.api.sendMessage).mockRejectedValueOnce(new Error("Telegram temporary error"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const response = await webhook(signedRequest(paidEvent(order.orderId)));
+      expect(response.status).toBe(200);
+      expect(memory.read(`orders/${order.orderId}/status`)).toBe("MANUAL_REVIEW");
+      await retryFulfillment(order.orderId, "admin:test");
+      expect(memory.read(`orders/${order.orderId}/status`)).toBe("COMPLETED");
+      expect(bot.api.sendMessage).toHaveBeenCalledTimes(2);
+    } finally {
+      log.mockRestore();
+    }
   });
   it("deduplicates concurrent deliveries and different event IDs for one paid order", async () => {
     const { order } = await makeOrder(); const event = paidEvent(order.orderId);

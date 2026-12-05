@@ -3,6 +3,10 @@ import { bot } from "../lib/telegram/bot";
 async function setWebhook() {
   const appUrl = process.env.APP_URL;
   const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
+  if (!secret) {
+    console.error("TELEGRAM_WEBHOOK_SECRET wajib diisi sebelum mendaftarkan webhook.");
+    process.exit(1);
+  }
 
   if (!appUrl || appUrl.includes("localhost")) {
     console.error("❌ Silakan tentukan APP_URL dengan domain produksi Vercel Anda (misal: https://your-app.vercel.app)");

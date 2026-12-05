@@ -21,6 +21,13 @@ export async function getData<T>(path: string): Promise<T | null> {
   return snapshot.val() as T;
 }
 
+/** Bounded indexed queue read, so processed webhook history is not downloaded. */
+export async function getUnprocessedEvents<T>(): Promise<Record<string, T>> {
+  const snapshot = await getAdminDatabase().ref("qrisgateInbox")
+    .orderByChild("processedAt").equalTo(null).limitToFirst(100).get();
+  return snapshot.exists() ? snapshot.val() as Record<string, T> : {};
+}
+
 /**
  * Recursively converts undefined values to null for Firebase RTDB compatibility.
  */

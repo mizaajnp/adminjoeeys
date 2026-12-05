@@ -128,24 +128,24 @@ export default function AdminBroadcastPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-zinc-100">
+          <h1 className="text-xl font-bold tracking-tight text-[#392c35]">
             Kirim Notifikasi &amp; Broadcast Bot
           </h1>
-          <p className="text-xs text-zinc-400 mt-0.5">
+          <p className="text-xs text-[#806b76] mt-0.5">
             Kirim pesan broadcast dengan tautan langsung ke produk tertentu (*Deep Link Telegram*)
           </p>
         </div>
 
         {/* Registered Users Badge */}
-        <div className="p-3 rounded-xl bg-[#121215] border border-[#27272a] flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center text-sm font-bold">
+        <div className="p-3 rounded-xl bg-white border border-[#efdde2] flex items-center gap-3">
+          <div className="w-8 h-8 rounded-lg bg-[#fff0f3] text-[#b83d64] flex items-center justify-center text-sm font-bold">
             👥
           </div>
           <div>
-            <div className="text-[10px] text-zinc-500 font-medium uppercase tracking-wider">
+            <div className="text-[10px] text-[#806b76] font-medium uppercase tracking-wider">
               Total Pengguna Bot
             </div>
-            <div className="text-sm font-bold text-zinc-100 font-mono">
+            <div className="text-sm font-bold text-[#392c35] font-mono">
               {totalUsers} User Terdaftar
             </div>
           </div>
@@ -156,39 +156,39 @@ export default function AdminBroadcastPage() {
         <div
           className={`p-3.5 rounded-xl text-xs font-medium border flex items-center justify-between ${
             feedback.type === "success"
-              ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-300"
-              : "bg-rose-500/10 border-rose-500/20 text-rose-300"
+              ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+              : "bg-rose-50 border-rose-200 text-rose-700"
           }`}
         >
           <span>{feedback.text}</span>
-          <button onClick={() => setFeedback(null)} className="text-zinc-400 hover:text-white">✕</button>
+          <button onClick={() => setFeedback(null)} className="text-[#806b76] hover:text-[#392c35]">✕</button>
         </div>
       )}
 
       {/* Grid: Form & Live Preview */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column: Form (7 cols) */}
-        <div className="lg:col-span-7 p-6 rounded-2xl bg-[#121215] border border-[#27272a] space-y-6">
-          <h2 className="text-sm font-bold text-zinc-100">
+        <div className="lg:col-span-7 p-6 rounded-2xl bg-white border border-[#efdde2] space-y-6">
+          <h2 className="text-sm font-bold text-[#392c35]">
             📝 Buat Pesan Notifikasi Baru
           </h2>
 
           <form onSubmit={handleSendBroadcast} className="space-y-4">
             {/* Target Audience */}
             <div className="space-y-2">
-              <label className="text-xs font-medium text-zinc-300">Target Penerima:</label>
+              <label className="text-xs font-medium text-[#66515e]">Target Penerima:</label>
               <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
                   onClick={() => setTargetType("ALL")}
                   className={`p-3 rounded-xl text-left border transition text-xs ${
                     targetType === "ALL"
-                      ? "bg-[#18181b] border-zinc-500 text-white font-semibold"
-                      : "bg-[#09090b] border-[#27272a] text-zinc-400 hover:border-zinc-700"
+                      ? "bg-[#fff0f3] border-[#b83d64] text-[#392c35] font-semibold"
+                      : "bg-[#fffaf7] border-[#efdde2] text-[#806b76] hover:border-[#efdde2]"
                   }`}
                 >
                   <div className="font-bold">📢 Semua Pengguna</div>
-                  <div className="text-[11px] text-zinc-500 mt-0.5">Broadcast ke {totalUsers} user</div>
+                  <div className="text-[11px] text-[#806b76] mt-0.5">Broadcast ke {totalUsers} user</div>
                 </button>
 
                 <button
@@ -196,12 +196,12 @@ export default function AdminBroadcastPage() {
                   onClick={() => setTargetType("SPECIFIC")}
                   className={`p-3 rounded-xl text-left border transition text-xs ${
                     targetType === "SPECIFIC"
-                      ? "bg-[#18181b] border-zinc-500 text-white font-semibold"
-                      : "bg-[#09090b] border-[#27272a] text-zinc-400 hover:border-zinc-700"
+                      ? "bg-[#fff0f3] border-[#b83d64] text-[#392c35] font-semibold"
+                      : "bg-[#fffaf7] border-[#efdde2] text-[#806b76] hover:border-[#efdde2]"
                   }`}
                 >
                   <div className="font-bold">🎯 User Tertentu</div>
-                  <div className="text-[11px] text-zinc-500 mt-0.5">Kirim ke 1 Telegram User ID</div>
+                  <div className="text-[11px] text-[#806b76] mt-0.5">Kirim ke 1 Telegram User ID</div>
                 </button>
               </div>
             </div>
@@ -209,7 +209,7 @@ export default function AdminBroadcastPage() {
             {/* Target User ID if Specific */}
             {targetType === "SPECIFIC" && (
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-zinc-300">
+                <label className="text-xs font-medium text-[#66515e]">
                   Telegram User ID Tujuan:
                 </label>
                 <input
@@ -218,20 +218,20 @@ export default function AdminBroadcastPage() {
                   placeholder="Contoh: 1293989433"
                   value={targetUserId}
                   onChange={(e) => setTargetUserId(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-[#27272a] text-xs text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-zinc-400 font-mono"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#fffaf7] border border-[#efdde2] text-xs text-[#53414d] placeholder-[#806b76] focus:outline-none focus:border-[#b83d64] font-mono"
                 />
               </div>
             )}
 
             {/* Quick Product Link Selector */}
-            <div className="p-3.5 rounded-xl bg-[#18181b] border border-[#27272a] space-y-2">
-              <label className="text-xs font-semibold text-amber-300 flex items-center gap-1.5">
+            <div className="p-3.5 rounded-xl bg-[#fff0f3] border border-[#efdde2] space-y-2">
+              <label className="text-xs font-semibold text-amber-800 flex items-center gap-1.5">
                 <span>⚡ Opsi Cepat: Tautkan Langsung ke Produk</span>
               </label>
               <select
                 value={linkedProductId}
                 onChange={(e) => handleProductLinkSelect(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-[#09090b] border border-[#27272a] text-xs text-zinc-200 focus:outline-none focus:border-zinc-400"
+                className="w-full px-3 py-2 rounded-lg bg-[#fffaf7] border border-[#efdde2] text-xs text-[#53414d] focus:outline-none focus:border-[#b83d64]"
               >
                 <option value="">-- Pilih Produk untuk Auto-Generate Link Otomatis --</option>
                 {products.map((p) => (
@@ -240,61 +240,61 @@ export default function AdminBroadcastPage() {
                   </option>
                 ))}
               </select>
-              <p className="text-[11px] text-zinc-400">
+              <p className="text-[11px] text-[#806b76]">
                 Memilih produk akan otomatis mengisi format tombol deep-link Telegram, sehingga pembeli yang mengklik tombol akan langsung masuk ke menu pembelian produk tersebut!
               </p>
             </div>
 
             {/* Judul Notifikasi */}
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-zinc-300">Judul / Headline:</label>
+              <label className="text-xs font-medium text-[#66515e]">Judul / Headline:</label>
               <input
                 type="text"
                 required
                 placeholder="Contoh: 📢 RESTOK: Akun Gmail Fresh Tersedia Lagi!"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-[#27272a] text-xs text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-zinc-400 font-medium"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#fffaf7] border border-[#efdde2] text-xs text-[#53414d] placeholder-[#806b76] focus:outline-none focus:border-[#b83d64] font-medium"
               />
             </div>
 
             {/* Isi Pesan */}
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-zinc-300">Isi Pesan Notifikasi:</label>
+              <label className="text-xs font-medium text-[#66515e]">Isi Pesan Notifikasi:</label>
               <textarea
                 rows={5}
                 required
                 placeholder="Halo! Stok baru akun Gmail Fresh bergaransi sudah masuk sebanyak 50 unit. Beli sekarang sebelum kehabisan!"
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-                className="w-full p-3.5 rounded-xl bg-[#09090b] border border-[#27272a] text-xs text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-zinc-400 leading-relaxed"
+                className="w-full p-3.5 rounded-xl bg-[#fffaf7] border border-[#efdde2] text-xs text-[#53414d] placeholder-[#806b76] focus:outline-none focus:border-[#b83d64] leading-relaxed"
               />
             </div>
 
             {/* Optional Call to Action Button */}
-            <div className="p-4 rounded-xl bg-[#09090b] border border-[#27272a] space-y-3">
-              <div className="text-xs font-semibold text-zinc-300">
+            <div className="p-4 rounded-xl bg-[#fffaf7] border border-[#efdde2] space-y-3">
+              <div className="text-xs font-semibold text-[#66515e]">
                 🔗 Tombol Tautan Call-To-Action (Opsional)
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-[11px] text-zinc-400 block mb-1">Teks Tombol:</label>
+                  <label className="text-[11px] text-[#806b76] block mb-1">Teks Tombol:</label>
                   <input
                     type="text"
                     placeholder="Contoh: 🛍 Buka Katalog"
                     value={buttonText}
                     onChange={(e) => setButtonText(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg bg-[#121215] border border-[#27272a] text-xs text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-zinc-400"
+                    className="w-full px-3 py-2 rounded-lg bg-white border border-[#efdde2] text-xs text-[#53414d] placeholder-[#806b76] focus:outline-none focus:border-[#b83d64]"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] text-zinc-400 block mb-1">Link URL Telegram:</label>
+                  <label className="text-[11px] text-[#806b76] block mb-1">Link URL Telegram:</label>
                   <input
                     type="url"
                     placeholder={`https://t.me/${botUsername}?start=prod_gmail-fresh`}
                     value={buttonUrl}
                     onChange={(e) => setButtonUrl(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg bg-[#121215] border border-[#27272a] text-xs text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-zinc-400 font-mono text-[11px]"
+                    className="w-full px-3 py-2 rounded-lg bg-white border border-[#efdde2] text-xs text-[#53414d] placeholder-[#806b76] focus:outline-none focus:border-[#b83d64] font-mono text-[11px]"
                   />
                 </div>
               </div>
@@ -304,7 +304,7 @@ export default function AdminBroadcastPage() {
               <button
                 type="submit"
                 disabled={sending || !title.trim() || !message.trim()}
-                className="w-full py-3 px-5 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-bold text-xs transition shadow-md active:scale-95 disabled:opacity-40 flex items-center justify-center gap-2"
+                className="w-full py-3 px-5 rounded-xl bg-[#b83d64] hover:bg-[#9c3054] text-white font-bold text-xs transition shadow-md active:scale-95 disabled:opacity-40 flex items-center justify-center gap-2"
               >
                 <span>{sending ? "⏳ Sedang Mengirim Broadcast..." : "🚀 Kirim Notifikasi Sekarang"}</span>
               </button>
@@ -314,42 +314,42 @@ export default function AdminBroadcastPage() {
 
         {/* Right Column: Live Telegram Message Preview (5 cols) */}
         <div className="lg:col-span-5 space-y-4">
-          <div className="p-5 rounded-2xl bg-[#121215] border border-[#27272a] space-y-4">
-            <div className="flex items-center justify-between border-b border-[#222226] pb-3">
-              <div className="text-xs font-bold text-zinc-300">📱 Pratinjau Tampilan di Telegram</div>
-              <span className="text-[10px] text-zinc-500 font-mono">Live Preview</span>
+          <div className="p-5 rounded-2xl bg-white border border-[#efdde2] space-y-4">
+            <div className="flex items-center justify-between border-b border-[#efdde2] pb-3">
+              <div className="text-xs font-bold text-[#66515e]">📱 Pratinjau Tampilan di Telegram</div>
+              <span className="text-[10px] text-[#806b76] font-mono">Live Preview</span>
             </div>
 
             {/* Telegram Chat Bubble Mockup */}
-            <div className="p-4 rounded-2xl bg-[#18181f] border border-[#2a2a35] space-y-3 shadow-lg">
-              <div className="flex items-center gap-2 text-[11px] text-blue-400 font-semibold border-b border-[#2a2a35] pb-2">
+            <div className="p-4 rounded-2xl bg-[#fff5f7] border border-[#efdde2] space-y-3 shadow-lg">
+              <div className="flex items-center gap-2 text-[11px] text-[#b83d64] font-semibold border-b border-[#efdde2] pb-2">
                 <span>🤖 @{botUsername}</span>
-                <span className="text-[10px] text-zinc-500 ml-auto">Baru Saja</span>
+                <span className="text-[10px] text-[#806b76] ml-auto">Baru Saja</span>
               </div>
 
               <div className="space-y-2">
-                <div className="font-bold text-sm text-zinc-100">
+                <div className="font-bold text-sm text-[#392c35]">
                   {title ? `📢 ${title}` : "📢 Judul Notifikasi Anda"}
                 </div>
-                <div className="text-xs text-zinc-300 whitespace-pre-wrap leading-relaxed">
+                <div className="text-xs text-[#66515e] whitespace-pre-wrap leading-relaxed">
                   {message || "Isi pesan yang Anda tulis akan muncul di sini persis seperti yang akan diterima oleh pembeli di aplikasi Telegram mereka."}
                 </div>
-                <div className="text-[10px] text-zinc-500 italic pt-1">
+                <div className="text-[10px] text-[#806b76] italic pt-1">
                   Pesan resmi dari Administrator Toko.
                 </div>
               </div>
 
               {buttonText && (
                 <div className="pt-2">
-                  <div className="w-full py-2.5 px-3 rounded-xl bg-[#272738] hover:bg-[#323247] text-center text-xs font-semibold text-blue-400 border border-[#39394f] shadow-sm">
+                  <div className="w-full py-2.5 px-3 rounded-xl bg-[#f8e3ea] hover:bg-[#efd4de] text-center text-xs font-semibold text-[#b83d64] border border-[#e5becd] shadow-sm">
                     {buttonText} ↗
                   </div>
                 </div>
               )}
             </div>
 
-            <div className="p-3 rounded-xl bg-[#09090b] border border-[#27272a] text-[11px] text-zinc-400 leading-relaxed space-y-1">
-              <div className="text-zinc-200 font-semibold">✨ Cara Kerja Link Produk:</div>
+            <div className="p-3 rounded-xl bg-[#fffaf7] border border-[#efdde2] text-[11px] text-[#806b76] leading-relaxed space-y-1">
+              <div className="text-[#53414d] font-semibold">✨ Cara Kerja Link Produk:</div>
               <div>
                 Format URL: <code>https://t.me/{botUsername}?start=prod_ID_PRODUK</code>
               </div>
@@ -364,21 +364,21 @@ export default function AdminBroadcastPage() {
       {/* History Table */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-zinc-100">
+          <h2 className="text-sm font-bold text-[#392c35]">
             📜 Riwayat Broadcast Notifikasi ({history.length})
           </h2>
         </div>
 
         {loading ? (
-          <div className="p-12 text-center text-xs text-zinc-500">Memuat riwayat...</div>
+          <div className="p-12 text-center text-xs text-[#806b76]">Memuat riwayat...</div>
         ) : history.length === 0 ? (
-          <div className="p-12 text-center rounded-2xl bg-[#121215] border border-[#27272a] text-xs text-zinc-400">
+          <div className="p-12 text-center rounded-2xl bg-white border border-[#efdde2] text-xs text-[#806b76]">
             Belum ada riwayat broadcast yang dikirim.
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-[#27272a] bg-[#121215] shadow-sm">
-            <table className="w-full text-left text-xs text-zinc-300">
-              <thead className="bg-[#0e0e11] text-[11px] uppercase tracking-wider text-zinc-400 font-semibold border-b border-[#27272a]">
+          <div className="overflow-x-auto rounded-xl border border-[#efdde2] bg-white shadow-sm">
+            <table className="w-full text-left text-xs text-[#66515e]">
+              <thead className="bg-[#fff6f7] text-[11px] uppercase tracking-wider text-[#806b76] font-semibold border-b border-[#efdde2]">
                 <tr>
                   <th className="px-5 py-3.5">Judul &amp; Pesan</th>
                   <th className="px-5 py-3.5">Target</th>
@@ -387,36 +387,36 @@ export default function AdminBroadcastPage() {
                   <th className="px-5 py-3.5">Waktu Kirim</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#222226] font-sans text-xs">
+              <tbody className="divide-y divide-[#efdde2] font-sans text-xs">
                 {history.map((h) => (
-                  <tr key={h.id} className="hover:bg-[#18181b]/50 transition">
-                    <td className="px-5 py-4 font-medium text-zinc-200 max-w-sm">
-                      <div className="font-bold text-zinc-100">{h.title}</div>
-                      <div className="text-[11px] text-zinc-400 line-clamp-1 mt-0.5 font-sans">
+                  <tr key={h.id} className="hover:bg-[#fff0f3]/60 transition">
+                    <td className="px-5 py-4 font-medium text-[#53414d] max-w-sm">
+                      <div className="font-bold text-[#392c35]">{h.title}</div>
+                      <div className="text-[11px] text-[#806b76] line-clamp-1 mt-0.5 font-sans">
                         {h.message}
                       </div>
                     </td>
                     <td className="px-5 py-4 font-mono">
                       {h.targetType === "ALL" ? (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#fff0f3] text-[#b83d64] border border-[#efdde2]">
                           ALL USERS
                         </span>
                       ) : (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-500/10 text-purple-400 border border-purple-500/20">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#fff0f3] text-[#b83d64] border border-[#efdde2]">
                           USER: {h.targetUserId}
                         </span>
                       )}
                     </td>
                     <td className="px-5 py-4 font-mono text-xs">
-                      <span className="text-emerald-400 font-bold">{h.sentCount} Berhasil</span>
+                      <span className="text-emerald-700 font-bold">{h.sentCount} Berhasil</span>
                       {h.failedCount > 0 && (
-                        <span className="text-rose-400 ml-2">({h.failedCount} Gagal)</span>
+                        <span className="text-rose-700 ml-2">({h.failedCount} Gagal)</span>
                       )}
                     </td>
-                    <td className="px-5 py-4 text-zinc-400 text-[11px] font-mono">
+                    <td className="px-5 py-4 text-[#806b76] text-[11px] font-mono">
                       {h.adminEmail}
                     </td>
-                    <td className="px-5 py-4 text-zinc-400 text-[11px]">
+                    <td className="px-5 py-4 text-[#806b76] text-[11px]">
                       {new Date(h.createdAt).toLocaleString("id-ID")}
                     </td>
                   </tr>

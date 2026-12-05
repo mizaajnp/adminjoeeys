@@ -76,6 +76,10 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
           { status: 400 }
         );
       }
+      const payment = order.paymentId ? await getData<PaymentRecord>(`payments/${order.paymentId}`) : null;
+      if (payment?.provider === "QRISGATE") {
+        return NextResponse.json({ error: "Tautan QRISGate masih dapat dibayar. Tunggu konfirmasi kedaluwarsa dari gateway." }, { status: 409 });
+      }
 
       // setOrderStatus with CANCELLED automatically releases reserved stock to AVAILABLE
       const updatedOrder = await setOrderStatus(params.orderId, "CANCELLED");

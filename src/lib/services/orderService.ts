@@ -4,6 +4,7 @@ import {
   runTransaction,
   logAudit,
 } from "@/lib/firebase/rtdb";
+import { randomBytes } from "crypto";
 import { validateOrderTransition } from "@/lib/state/orderStateMachine";
 import type {
   Product,
@@ -16,13 +17,13 @@ import type {
 export const ORDER_EXPIRY_DURATION_MS = 15 * 60 * 1000; // 15 Minutes
 
 /**
- * Generates an Order ID in the format TG-YYYYMMDD-XXXXXX.
+ * Generates a collision-resistant external order ID using 128 random bits.
  */
 export function generateOrderId(now: Date = new Date()): string {
   const yyyy = now.getFullYear();
   const mm = String(now.getMonth() + 1).padStart(2, "0");
   const dd = String(now.getDate()).padStart(2, "0");
-  const rand = Math.random().toString(36).substring(2, 8).toUpperCase();
+  const rand = randomBytes(16).toString("hex").toUpperCase();
   return `TG-${yyyy}${mm}${dd}-${rand}`;
 }
 
@@ -213,8 +214,14 @@ export async function createOrder(
     throw new Error("Produk tidak tersedia");
   }
 
-  const qty = Math.max(1, Math.floor(quantity || 1));
+  if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100) {
+    throw new Error("Jumlah pesanan harus integer antara 1 dan 100");
+  }
+  const qty = quantity;
   const totalAmount = product.price * qty;
+  if (!Number.isSafeInteger(product.price) || product.price < 1 || !Number.isSafeInteger(totalAmount)) {
+    throw new Error("Harga produk harus integer Rupiah yang valid");
+  }
 
   const now = Date.now();
   const orderId = generateOrderId(new Date(now));
@@ -291,7 +298,7 @@ export async function setOrderStatus(
     ...order,
     ...metadata,
     status: targetStatus,
-    paidAt: targetStatus === "PAID" ? order.paidAt || now : order.paidAt,
+    paidAt: targetStatus === "PAID" ? order.paidAt || metadata?.paidAt || now : order.paidAt,
     completedAt:
       targetStatus === "COMPLETED" ? order.completedAt || now : order.completedAt,
   };

@@ -1,7 +1,8 @@
-import { getData, updatePaths, logAudit } from "@/lib/firebase/rtdb";
-import { defaultPaymentProvider } from "@/lib/payment/midtrans";
-import { getOrderById, setOrderStatus } from "@/lib/services/orderService";
-import { executeFulfillment } from "@/lib/services/fulfillmentService";
+import { getData, updatePaths } from "@/lib/firebase/rtdb";
+import { QrisgateError } from "@/lib/payment/qrisgate";
+import { getOrderById, setOrderStatus } from "./orderService";
+import { getPaymentByOrderId, initiatePaymentForOrder } from "./paymentService";
+import { syncQrisgateOrder, processQrisgateInbox, processQrisgateFulfillments } from "./qrisgateService";
 
 export interface ReconcileResult {
   processedCount: number;
@@ -10,89 +11,65 @@ export interface ReconcileResult {
   timestamp: number;
 }
 
-/**
- * Checks all PAYMENT_PENDING orders.
- * If order has expired (now > expiresAt):
- * - Checks with Midtrans.
- * - If paid, marks PAID & fulfills.
- * - If unpaid, marks PAYMENT_EXPIRED and releases reserved stock back to AVAILABLE.
+/** Poll due transactions every 3 seconds, with one final check at the deadline.
+ * Provider errors never mean "unpaid" and never release inventory.
  */
 export async function reconcilePendingOrders(): Promise<ReconcileResult> {
-  const pendingOrdersIndex =
-    (await getData<Record<string, boolean>>("ordersByStatus/PAYMENT_PENDING")) || {};
-
-  const orderIds = Object.keys(pendingOrdersIndex);
-  const now = Date.now();
-
-  let processedCount = 0;
-  let expiredCount = 0;
-  let settledCount = 0;
-
-  for (const orderId of orderIds) {
+  const index = await getData<Record<string, boolean>>("ordersByStatus/PAYMENT_PENDING") || {};
+  const result = { processedCount: 0, expiredCount: 0, settledCount: 0, timestamp: Date.now() };
+  for (const orderId of Object.keys(index)) {
+    let payment = await getPaymentByOrderId(orderId);
+    const now = Date.now();
     try {
       const order = await getOrderById(orderId);
       if (!order || order.status !== "PAYMENT_PENDING") continue;
-
-      processedCount++;
-
-      // Check if order has passed expiration time (default 15 minutes)
-      if (order.expiresAt && order.expiresAt < now) {
-        try {
-          // Verify with Midtrans payment status
-          const providerStatus = await defaultPaymentProvider.getPaymentStatus(orderId);
-
-          if (providerStatus.status === "SETTLEMENT") {
-            // Payment actually succeeded before or during expiry
-            await setOrderStatus(orderId, "PAID", { paidAt: now });
-            if (order.paymentId) {
-              await updatePaths({
-                [`payments/${order.paymentId}/status`]: "SETTLEMENT",
-                [`payments/${order.paymentId}/updatedAt`]: now,
-              });
-            }
-            await executeFulfillment(orderId);
-            settledCount++;
-          } else {
-            // Mark expired & release stock reservation back to AVAILABLE
-            await setOrderStatus(orderId, "PAYMENT_EXPIRED");
-            if (order.paymentId) {
-              await updatePaths({
-                [`payments/${order.paymentId}/status`]: "EXPIRED",
-                [`payments/${order.paymentId}/updatedAt`]: now,
-              });
-            }
-            expiredCount++;
-          }
-        } catch {
-          // If Midtrans cannot find the transaction or returns 404/402, mark expired directly
-          await setOrderStatus(orderId, "PAYMENT_EXPIRED");
-          if (order.paymentId) {
-            await updatePaths({
-              [`payments/${order.paymentId}/status`]: "EXPIRED",
-              [`payments/${order.paymentId}/updatedAt`]: now,
-            });
-          }
-          expiredCount++;
+      // Recover a POST that succeeded at QRISGate but timed out before DB save.
+      if (!payment) {
+        if (now >= order.expiresAt) {
+          await setOrderStatus(orderId, "MANUAL_REVIEW");
+          continue;
         }
+        if (now - order.createdAt < 15_000) continue;
+        payment = (await initiatePaymentForOrder(orderId)).payment;
       }
-    } catch (orderErr) {
-      console.error(`[RECONCILE_ORDER_ERROR] Error reconciling ${orderId}:`, orderErr);
+      if (payment.provider !== "QRISGATE" || payment.status !== "PENDING" ||
+          payment.pollingStoppedAt || (payment.nextCheckAt || 0) > now) continue;
+      result.processedCount++;
+      const finalCheck = now >= (payment.pollUntil || payment.expiresAt);
+      // Persist before the final GET: an outage still stops automatic polling.
+      await updatePaths({
+        [`payments/${payment.paymentId}/nextCheckAt`]: now + 3_000,
+        ...(finalCheck ? { [`payments/${payment.paymentId}/pollingStoppedAt`]: now } : {}),
+      });
+      const status = await syncQrisgateOrder(orderId);
+      if (status.status === "PAID") result.settledCount++;
+      if (status.status === "EXPIRED" || status.status === "CANCELLED") result.expiredCount++;
+      await updatePaths({ [`payments/${payment.paymentId}/checkFailures`]: 0 });
+    } catch (error) {
+      if (error instanceof Error && error.message === "PAYMENT_BUSY") continue;
+      if (payment) {
+        const failures = (payment.checkFailures || 0) + 1;
+        const delay = Math.max(3_000 * 2 ** Math.min(failures, 6),
+          error instanceof QrisgateError ? error.retryAfterMs : 0);
+        await updatePaths({
+          [`payments/${payment.paymentId}/checkFailures`]: failures,
+          [`payments/${payment.paymentId}/nextCheckAt`]: Date.now() + delay,
+        });
+      }
+      console.error("[QRISGATE_RECONCILE_RETRY]", orderId, error);
     }
   }
+  return result;
+}
 
-  if (expiredCount > 0 || settledCount > 0) {
-    await logAudit("RECONCILE_AUTO_EXPIRE", "system", "orders", {
-      processedCount,
-      expiredCount,
-      settledCount,
-      timestamp: now,
-    });
+export async function runPaymentWorkerTick(): Promise<ReconcileResult> {
+  try {
+    await processQrisgateInbox();
+  } catch (error) {
+    // A broken webhook inbox must not disable the independent polling fallback.
+    console.error("[PAYMENT_INBOX_ERROR]", error);
   }
-
-  return {
-    processedCount,
-    expiredCount,
-    settledCount,
-    timestamp: now,
-  };
+  const result = await reconcilePendingOrders();
+  await processQrisgateFulfillments();
+  return result;
 }

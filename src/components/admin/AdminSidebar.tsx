@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import AdminLogoutButton from "./LogoutButton";
 
@@ -73,27 +74,29 @@ export default function AdminSidebar({ adminEmail, storeName }: AdminSidebarProp
   if (pathname === "/admin/login") return null;
 
   return (
-    <aside className="w-64 bg-[#0d0d10] border-r border-[#222226] flex flex-col justify-between shrink-0 h-screen sticky top-0 hidden md:flex">
+    <aside className="w-64 bg-white border-r border-[#efdde2] flex flex-col justify-between shrink-0 h-screen sticky top-0 hidden md:flex">
       <div>
         {/* Brand Header */}
-        <div className="p-5 border-b border-[#222226] flex items-center justify-between">
-          <Link href="/admin" className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-white flex items-center justify-center text-zinc-950 font-bold text-lg shadow-sm">
-              ⚡
-            </div>
-            <div>
-              <div className="font-bold text-sm text-zinc-100 leading-none">{storeName}</div>
-              <div className="text-[11px] text-zinc-500 font-mono mt-1">Admin Panel</div>
-            </div>
+        <div className="px-5 pt-6 pb-5 border-b border-[#efdde2] space-y-4">
+          <Link href="/admin" className="relative block h-16 w-full" aria-label={`${storeName} — dashboard`}>
+            <Image
+              src="/brand/logo-horizontal.webp"
+              alt={storeName}
+              fill
+              sizes="216px"
+              className="object-contain object-left"
+              priority
+            />
           </Link>
-          <span className="px-2 py-0.5 text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded-full">
-            LIVE
-          </span>
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold tracking-[0.16em] uppercase text-[#806b76]">Ruang Admin</span>
+            <Link href="/" className="text-[11px] font-semibold text-[#b83d64] hover:underline">Lihat toko ↗</Link>
+          </div>
         </div>
 
         {/* Navigation List */}
-        <nav className="p-3 space-y-1">
-          <div className="px-3 py-2 text-[10px] font-semibold tracking-wider text-zinc-500 uppercase">
+        <nav className="p-3 space-y-1" aria-label="Menu admin">
+          <div className="px-3 py-2 text-[10px] font-semibold tracking-wider text-[#806b76] uppercase">
             Menu Utama
           </div>
           {NAV_ITEMS.map((item) => {
@@ -106,13 +109,14 @@ export default function AdminSidebar({ adminEmail, storeName }: AdminSidebarProp
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={isActive ? "page" : undefined}
                 className={`flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all ${
                   isActive
-                    ? "bg-zinc-100 text-zinc-950 shadow-sm"
-                    : "text-zinc-400 hover:text-zinc-100 hover:bg-[#18181b]"
+                    ? "bg-[#b83d64] text-white shadow-sm"
+                    : "text-[#806b76] hover:text-[#392c35] hover:bg-[#fff0f3]"
                 }`}
               >
-                <span className={isActive ? "text-zinc-950" : "text-zinc-400"}>
+                <span className={isActive ? "text-white" : "text-[#806b76]"}>
                   {item.icon}
                 </span>
                 {item.label}
@@ -123,17 +127,17 @@ export default function AdminSidebar({ adminEmail, storeName }: AdminSidebarProp
       </div>
 
       {/* User Profile & Logout */}
-      <div className="p-4 border-t border-[#222226] bg-[#0a0a0c]">
+      <div className="p-4 border-t border-[#efdde2] bg-[#fffaf7]">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3 overflow-hidden">
-            <div className="w-8 h-8 rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center text-xs font-bold text-zinc-300">
+            <div className="w-8 h-8 rounded-full bg-[#fff0f3] border border-[#efdde2] flex items-center justify-center text-xs font-bold text-[#66515e]">
               {adminEmail ? adminEmail.charAt(0).toUpperCase() : "A"}
             </div>
             <div className="overflow-hidden">
-              <div className="text-xs font-medium text-zinc-200 truncate">
+              <div className="text-xs font-medium text-[#53414d] truncate">
                 {adminEmail || "Admin"}
               </div>
-              <div className="text-[10px] text-zinc-500">Super Admin</div>
+              <div className="text-[10px] text-[#806b76]">Super Admin</div>
             </div>
           </div>
           <AdminLogoutButton />

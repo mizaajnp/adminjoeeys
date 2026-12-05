@@ -95,7 +95,7 @@ export const OrderStatusSchema = z.enum([
 export type OrderStatus = z.infer<typeof OrderStatusSchema>;
 
 export interface Order {
-  orderId: string; // Format: TG-YYYYMMDD-XXXXXX
+  orderId: string; // TG-YYYYMMDD + 128-bit random ID (legacy orders have 6 characters)
   telegramUserId: string;
   productId: string;
   productNameSnapshot: string;
@@ -104,9 +104,11 @@ export interface Order {
   quantity?: number; // Jumlah unit yang dipesan (default 1)
   amount: number;
   status: OrderStatus;
+  totalAmount?: number; // Exact QRISGate payable amount, including the unique code
   stockId?: string | null;
   stockIds?: string[]; // Array of reserved stock IDs for LICENSE_KEY
   paymentId?: string | null;
+  paymentMethod?: "QRIS" | "BANK_TRANSFER" | "ANY";
   createdAt: number;
   expiresAt: number;
   paidAt?: number | null;
@@ -116,40 +118,34 @@ export interface Order {
 
 // --- Payment Enums & Types ---
 export const PaymentStatusSchema = z.enum([
-  "CREATED",
   "PENDING",
-  "SETTLEMENT",
+  "PAID",
   "EXPIRED",
   "CANCELLED",
-  "DENIED",
-  "FAILED",
-  "REVIEW",
 ]);
 export type PaymentStatus = z.infer<typeof PaymentStatusSchema>;
 
 export interface PaymentRecord {
   paymentId: string;
   orderId: string;
-  provider: "MIDTRANS";
+  provider: "QRISGATE";
   providerOrderId: string;
   amount: number;
+  externalOrderId?: string;
+  totalAmount?: number;
+  uniqueCode?: number;
+  checkoutUrl?: string;
+  paidAt?: number | null;
+  nextCheckAt?: number;
+  pollUntil?: number;
+  pollingStoppedAt?: number | null;
+  checkFailures?: number;
   status: PaymentStatus;
   qrisPayload?: string | null;
-  qrisUrl?: string | null;
+  paymentMethod?: "QRIS" | "BANK_TRANSFER" | "ANY";
   expiresAt: number;
-  rawResponse?: Record<string, unknown> | null;
   createdAt: number;
   updatedAt: number;
-}
-
-export interface PaymentEvent {
-  id: string;
-  paymentId: string;
-  orderId: string;
-  provider: "MIDTRANS";
-  eventType: string;
-  rawPayload: Record<string, unknown>;
-  receivedAt: number;
 }
 
 // --- Fulfillment Enums & Types ---

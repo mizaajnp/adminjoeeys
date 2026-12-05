@@ -14,6 +14,8 @@ import type {
   ProductStats,
 } from "@/types/database";
 
+const escapeHtml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
 /**
  * Executes automated fulfillment for a paid order with concurrency protection.
  */
@@ -23,6 +25,9 @@ export async function executeFulfillment(
   const order = await getOrderById(orderId);
   if (!order) {
     throw new Error(`Order ${orderId} tidak ditemukan`);
+  }
+  if (!["PAID", "FULFILLING", "COMPLETED", "MANUAL_REVIEW"].includes(order.status) || !order.paidAt) {
+    throw new Error("Fulfillment membutuhkan pembayaran terverifikasi");
   }
 
   const now = Date.now();
@@ -66,6 +71,16 @@ export async function executeFulfillment(
 
   if (!claimResult.committed || !claimResult.snapshot) {
     const existing = await getData<FulfillmentRecord>(`fulfillments/${orderId}`);
+    if (existing?.status === "SENT" && order.status === "FULFILLING") {
+      await setOrderStatus(orderId, "COMPLETED");
+    }
+    // An interrupted Telegram send has an ambiguous outcome. Escalate instead
+    // of resending a possibly delivered credential after a worker restart.
+    if (existing?.status === "PROCESSING" && now - existing.updatedAt > 120_000) {
+      await updatePaths({ [`fulfillments/${orderId}/status`]: "MANUAL_REVIEW" });
+      await setOrderStatus(orderId, "MANUAL_REVIEW");
+      return { ...existing, status: "MANUAL_REVIEW" };
+    }
     return (
       existing || {
         orderId,
@@ -82,8 +97,12 @@ export async function executeFulfillment(
 
   // 2. Perform delivery according to product type
   try {
+    await setOrderStatus(orderId, "FULFILLING");
     let payloadToDeliver = "";
     const product = await getData<Product>(`products/${order.productId}`);
+    if (!product || (order.productTypeSnapshot === "TELEGRAM_FILE" && !product.telegramFileId)) {
+      throw new Error("Konten produk untuk fulfillment tidak tersedia");
+    }
 
     if (order.productTypeSnapshot === "LICENSE_KEY") {
       const stockList = order.stockIds || (order.stockId ? [order.stockId] : []);
@@ -93,27 +112,21 @@ export async function executeFulfillment(
 
       const deliveredItems: string[] = [];
       const pathUpdates: Record<string, unknown> = {};
+      let newlySold = 0;
 
       for (const stockId of stockList) {
-        const stockItem = await getData<InventoryItem>(
-          `inventory/${order.productId}/${stockId}`
-        );
-
-        if (!stockItem) {
-          throw new Error(`Stock item ${stockId} tidak ditemukan di database`);
-        }
-
-        deliveredItems.push(stockItem.payload);
-
-        // Mark stock as SOLD and update index
-        const soldItem: InventoryItem = {
-          ...stockItem,
-          status: "SOLD",
-          soldAt: now,
-          updatedAt: now,
-        };
-
-        pathUpdates[`inventory/${order.productId}/${stockId}`] = soldItem;
+        let changed = false;
+        const sold = await runTransaction<InventoryItem>(`inventory/${order.productId}/${stockId}`, (current) => {
+          changed = false;
+          if (!current || current.orderId !== orderId) return;
+          if (current.status === "SOLD") return current;
+          if (current.status !== "RESERVED") return;
+          changed = true;
+          return { ...current, status: "SOLD", soldAt: now, updatedAt: now };
+        });
+        if (!sold.committed || !sold.snapshot) throw new Error(`Stock ${stockId} bukan milik pesanan ini`);
+        deliveredItems.push(sold.snapshot.payload);
+        if (changed) newlySold++;
         pathUpdates[`inventoryByStatus/${order.productId}/RESERVED/${stockId}`] = null;
         pathUpdates[`inventoryByStatus/${order.productId}/SOLD/${stockId}`] = true;
       }
@@ -137,8 +150,8 @@ export async function executeFulfillment(
 
       const newStats: ProductStats = {
         ...currentStats,
-        reserved: Math.max(0, (currentStats.reserved || 0) - stockList.length),
-        sold: (currentStats.sold || 0) + stockList.length,
+        reserved: Math.max(0, (currentStats.reserved || 0) - newlySold),
+        sold: (currentStats.sold || 0) + newlySold,
         updatedAt: now,
       };
 
@@ -158,8 +171,8 @@ export async function executeFulfillment(
     if (order.productTypeSnapshot === "TELEGRAM_FILE" && product?.telegramFileId) {
       const caption = `✅ <b>PEMBAYARAN DITERIMA &amp; PRODUK DIKIRIM!</b>\n\n` +
         `🧾 <b>Order:</b> <code>#${order.orderId}</code>\n` +
-        `📦 <b>Produk:</b> ${order.productNameSnapshot}\n` +
-        `💵 <b>Total:</b> Rp${order.amount.toLocaleString("id-ID")}\n\n` +
+        `📦 <b>Produk:</b> ${escapeHtml(order.productNameSnapshot)}\n` +
+        `💵 <b>Total:</b> Rp${order.totalAmount ?? order.amount}\n\n` +
         `<i>File produk digital Anda telah terlampir di atas. Terima kasih atas pembelian Anda!</i>`;
 
       const msg = await bot.api.sendDocument(
@@ -171,10 +184,10 @@ export async function executeFulfillment(
     } else {
       const text = `✅ <b>PEMBAYARAN DITERIMA &amp; PRODUK DIKIRIM!</b>\n\n` +
         `🧾 <b>Order:</b> <code>#${order.orderId}</code>\n` +
-        `📦 <b>Produk:</b> ${order.productNameSnapshot}\n` +
-        `💵 <b>Total:</b> Rp${order.amount.toLocaleString("id-ID")}\n\n` +
+        `📦 <b>Produk:</b> ${escapeHtml(order.productNameSnapshot)}\n` +
+        `💵 <b>Total:</b> Rp${order.totalAmount ?? order.amount}\n\n` +
         `🔑 <b>Detail Akun / Lisensi / Akses Anda:</b>\n` +
-        `<pre>${payloadToDeliver}</pre>\n\n` +
+        `<pre>${escapeHtml(payloadToDeliver)}</pre>\n\n` +
         `⚠️ <i>Simpan data ini dengan aman. Jika ada kendala pemakaian, hubungi CS kami. Terima kasih atas pembelian Anda!</i>`;
 
       const msg = await bot.api.sendMessage(order.telegramUserId, text, {

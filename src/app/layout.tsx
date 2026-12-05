@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "AutoStore Admin & Dashboard",
-  description: "Telegram AutoStore Management Dashboard & Backend",
+  title: "j0eeys Premiums — Favorit Digitalmu, Lebih Premium",
+  description: "Temukan akun, lisensi, dan produk digital pilihan di j0eeys Premiums. Belanja lewat Telegram, bayar dengan QRIS, dan terima produk secara otomatis.",
+  applicationName: "j0eeys Premiums",
 };
 
 export default function RootLayout({
@@ -21,7 +22,7 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="antialiased min-h-screen bg-[#09090b] text-[#f4f4f5]">
+      <body className="antialiased min-h-screen bg-[#fffaf7] text-[#392c35]">
         {children}
       </body>
     </html>

@@ -8,8 +8,10 @@ export async function POST(request: NextRequest) {
   const secretHeader = request.headers.get("x-telegram-bot-api-secret-token");
   const expectedSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
 
-  // Verify secret token if configured
-  if (expectedSecret && secretHeader !== expectedSecret) {
+  if (!expectedSecret) {
+    return NextResponse.json({ error: "Telegram webhook belum dikonfigurasi" }, { status: 503 });
+  }
+  if (secretHeader !== expectedSecret) {
     console.warn("[TELEGRAM_WEBHOOK_UNAUTHORIZED] Invalid secret token received");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }

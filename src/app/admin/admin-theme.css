@@ -1,0 +1,24 @@
+.admin-shell {
+  color-scheme: light;
+}
+
+.admin-shell :where(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid #b83d64;
+  outline-offset: 3px;
+}
+
+.admin-shell :where(input, textarea, select) {
+  accent-color: #b83d64;
+}
+
+.admin-shell :where(input, textarea, select):disabled {
+  cursor: not-allowed;
+}
+
+.admin-shell ::-webkit-scrollbar-track {
+  background: #fffaf7;
+}
+
+.admin-shell ::-webkit-scrollbar-thumb {
+  background: #dfbfca;
+}

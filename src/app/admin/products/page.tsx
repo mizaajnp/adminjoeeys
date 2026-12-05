@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import type { ProductWithStats } from "@/lib/services/productService";
 import type { ProductType } from "@/types/database";
 
@@ -149,30 +150,30 @@ export default function AdminProductsPage() {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-zinc-100 tracking-tight">
+          <h1 className="text-2xl font-bold text-[#392c35] tracking-tight">
             Katalog Produk
           </h1>
-          <p className="text-xs text-zinc-400 mt-1">
+          <p className="text-xs text-[#806b76] mt-1">
             Kelola produk yang dapat dilihat dan dibeli oleh pengguna bot Telegram
           </p>
         </div>
         <button
           onClick={openCreateModal}
-          className="px-4 py-2.5 rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-xs transition flex items-center gap-2 self-start shadow-sm active:scale-95"
+          className="px-4 py-2.5 rounded-lg bg-[#b83d64] hover:bg-[#9c3054] text-white font-semibold text-xs transition flex items-center gap-2 self-start shadow-sm active:scale-95"
         >
           <span>+</span> Tambah Produk Baru
         </button>
       </div>
 
-      {/* Filter & Search Bar (Stitch Style) */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3 rounded-xl bg-[#121215] border border-[#27272a]">
+      {/* Filter & Search Bar  */}
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3 rounded-xl bg-white border border-[#efdde2]">
         <div className="flex items-center gap-1.5 w-full sm:w-auto">
           <button
             onClick={() => setStatusFilter("ALL")}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
               statusFilter === "ALL"
-                ? "bg-zinc-100 text-zinc-950 font-semibold"
-                : "text-zinc-400 hover:text-zinc-200 hover:bg-[#18181b]"
+                ? "bg-[#b83d64] text-white font-semibold"
+                : "text-[#806b76] hover:text-[#53414d] hover:bg-[#fff0f3]"
             }`}
           >
             Semua ({products.length})
@@ -181,8 +182,8 @@ export default function AdminProductsPage() {
             onClick={() => setStatusFilter("ACTIVE")}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
               statusFilter === "ACTIVE"
-                ? "bg-zinc-100 text-zinc-950 font-semibold"
-                : "text-zinc-400 hover:text-zinc-200 hover:bg-[#18181b]"
+                ? "bg-[#b83d64] text-white font-semibold"
+                : "text-[#806b76] hover:text-[#53414d] hover:bg-[#fff0f3]"
             }`}
           >
             Aktif ({products.filter((p) => p.active).length})
@@ -191,8 +192,8 @@ export default function AdminProductsPage() {
             onClick={() => setStatusFilter("INACTIVE")}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
               statusFilter === "INACTIVE"
-                ? "bg-zinc-100 text-zinc-950 font-semibold"
-                : "text-zinc-400 hover:text-zinc-200 hover:bg-[#18181b]"
+                ? "bg-[#b83d64] text-white font-semibold"
+                : "text-[#806b76] hover:text-[#53414d] hover:bg-[#fff0f3]"
             }`}
           >
             Nonaktif ({products.filter((p) => !p.active).length})
@@ -205,27 +206,27 @@ export default function AdminProductsPage() {
             placeholder="Cari nama produk / slug..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full px-3 py-1.5 rounded-lg bg-[#0a0a0c] border border-[#27272a] text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-zinc-400"
+            className="w-full px-3 py-1.5 rounded-lg bg-[#fffaf7] border border-[#efdde2] text-xs text-[#53414d] placeholder-[#806b76] focus:outline-none focus:border-[#b83d64]"
           />
         </div>
       </div>
 
       {loading ? (
-        <div className="p-16 text-center text-xs text-zinc-500">Memuat data produk...</div>
+        <div className="p-16 text-center text-xs text-[#806b76]">Memuat data produk...</div>
       ) : filteredProducts.length === 0 ? (
-        <div className="p-12 text-center rounded-xl bg-[#121215] border border-[#27272a] space-y-3">
+        <div className="p-12 text-center rounded-xl bg-white border border-[#efdde2] space-y-3">
           <div className="text-3xl">🛍</div>
-          <div className="text-sm font-semibold text-zinc-200">Tidak Ada Produk Ditemukan</div>
-          <p className="text-xs text-zinc-400 max-w-sm mx-auto">
+          <div className="text-sm font-semibold text-[#53414d]">Tidak Ada Produk Ditemukan</div>
+          <p className="text-xs text-[#806b76] max-w-sm mx-auto">
             {searchQuery
               ? "Coba ubah kata kunci pencarian Anda."
               : "Klik tombol 'Tambah Produk Baru' untuk menambahkan produk pertama Anda."}
           </p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-[#27272a] bg-[#121215] shadow-sm">
-          <table className="w-full text-left text-xs text-zinc-300">
-            <thead className="bg-[#0e0e11] text-[11px] uppercase tracking-wider text-zinc-400 font-semibold border-b border-[#27272a]">
+        <div className="overflow-x-auto rounded-xl border border-[#efdde2] bg-white shadow-sm">
+          <table className="w-full text-left text-xs text-[#66515e]">
+            <thead className="bg-[#fff6f7] text-[11px] uppercase tracking-wider text-[#806b76] font-semibold border-b border-[#efdde2]">
               <tr>
                 <th className="px-5 py-3.5">Nama Produk</th>
                 <th className="px-5 py-3.5">Tipe</th>
@@ -235,29 +236,29 @@ export default function AdminProductsPage() {
                 <th className="px-5 py-3.5 text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#222226]">
+            <tbody className="divide-y divide-[#efdde2]">
               {filteredProducts.map((prod) => {
                 const stockCount = prod.stats?.available || 0;
                 let stockBadge = (
-                  <span className="text-zinc-500">Auto / Unlimited</span>
+                  <span className="text-[#806b76]">Auto / Unlimited</span>
                 );
 
                 if (prod.type === "LICENSE_KEY") {
                   if (stockCount > 5) {
                     stockBadge = (
-                      <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                         {stockCount} unit
                       </span>
                     );
                   } else if (stockCount > 0) {
                     stockBadge = (
-                      <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
                         {stockCount} unit (Menipis)
                       </span>
                     );
                   } else {
                     stockBadge = (
-                      <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
                         0 unit (Habis)
                       </span>
                     );
@@ -265,19 +266,19 @@ export default function AdminProductsPage() {
                 }
 
                 return (
-                  <tr key={prod.id} className="hover:bg-[#18181b]/50 transition">
-                    <td className="px-5 py-4 font-medium text-zinc-100">
+                  <tr key={prod.id} className="hover:bg-[#fff0f3]/60 transition">
+                    <td className="px-5 py-4 font-medium text-[#392c35]">
                       <div className="font-semibold text-xs">{prod.name}</div>
-                      <div className="text-[11px] text-zinc-500 font-mono mt-0.5">
+                      <div className="text-[11px] text-[#806b76] font-mono mt-0.5">
                         /{prod.slug}
                       </div>
                     </td>
                     <td className="px-5 py-4">
-                      <span className="px-2 py-1 rounded text-[10px] font-mono font-semibold bg-[#1a1a1e] text-zinc-300 border border-[#2e2e33]">
+                      <span className="px-2 py-1 rounded text-[10px] font-mono font-semibold bg-[#fff0f3] text-[#66515e] border border-[#efdde2]">
                         {prod.type}
                       </span>
                     </td>
-                    <td className="px-5 py-4 font-bold text-zinc-100">
+                    <td className="px-5 py-4 font-bold text-[#392c35]">
                       Rp{prod.price.toLocaleString("id-ID")}
                     </td>
                     <td className="px-5 py-4">{stockBadge}</td>
@@ -286,17 +287,25 @@ export default function AdminProductsPage() {
                         onClick={() => toggleStatus(prod)}
                         className={`px-2.5 py-1 rounded-full text-[10px] font-semibold transition ${
                           prod.active
-                            ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20"
-                            : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700"
+                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
+                            : "bg-[#fff0f3] text-[#806b76] hover:bg-[#f1dbe2]"
                         }`}
                       >
                         {prod.active ? "● Aktif" : "○ Nonaktif"}
                       </button>
                     </td>
-                    <td className="px-5 py-4 text-right space-x-2">
+                    <td className="px-5 py-4 text-right space-x-2 whitespace-nowrap">
+                      {prod.type === "LICENSE_KEY" && (
+                        <Link
+                          href={`/admin/inventory?productId=${encodeURIComponent(prod.id)}`}
+                          className="inline-block px-3 py-1.5 rounded-lg bg-white hover:bg-[#fff0f3] text-[11px] font-medium text-[#b83d64] border border-[#efdde2] transition"
+                        >
+                          Isi Stok &rarr;
+                        </Link>
+                      )}
                       <button
                         onClick={() => openEditModal(prod)}
-                        className="px-3 py-1.5 rounded-lg bg-[#1a1a1e] hover:bg-zinc-700 text-[11px] font-medium text-zinc-200 border border-[#2e2e33] transition"
+                        className="px-3 py-1.5 rounded-lg bg-[#fff0f3] hover:bg-[#f1dbe2] text-[11px] font-medium text-[#53414d] border border-[#efdde2] transition"
                       >
                         Edit
                       </button>
@@ -309,31 +318,32 @@ export default function AdminProductsPage() {
         </div>
       )}
 
-      {/* Create / Edit Modal (Stitch Style) */}
+      {/* Create / Edit Modal  */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="w-full max-w-lg p-6 rounded-2xl bg-[#121215] border border-[#27272a] shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-[#222226] pb-3">
-              <h2 className="text-base font-bold text-zinc-100">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#392c35]/40 backdrop-blur-sm">
+          <div role="dialog" aria-modal="true" aria-labelledby="product-form-title" className="w-full max-w-lg p-6 rounded-2xl bg-white border border-[#efdde2] shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-[#efdde2] pb-3">
+              <h2 id="product-form-title" className="text-base font-bold text-[#392c35]">
                 {editingProduct ? "Edit Detail Produk" : "Tambah Produk Baru"}
               </h2>
               <button
                 onClick={() => setModalOpen(false)}
-                className="text-zinc-400 hover:text-white text-sm"
+                aria-label="Tutup formulir produk"
+                className="text-[#806b76] hover:text-[#392c35] text-sm"
               >
                 ✕
               </button>
             </div>
 
             {formError && (
-              <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs">
+              <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
                 {formError}
               </div>
             )}
 
             <form onSubmit={handleSubmit} className="space-y-4 text-xs">
               <div>
-                <label className="block font-medium text-zinc-300 mb-1.5">
+                <label className="block font-medium text-[#66515e] mb-1.5">
                   Nama Produk
                 </label>
                 <input
@@ -342,12 +352,12 @@ export default function AdminProductsPage() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Contoh: Netflix Premium 1 Bulan"
-                  className="w-full px-3 py-2 rounded-lg bg-[#0a0a0c] border border-[#27272a] text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-zinc-400 text-xs"
+                  className="w-full px-3 py-2 rounded-lg bg-[#fffaf7] border border-[#efdde2] text-[#392c35] placeholder-[#806b76] focus:outline-none focus:border-[#b83d64] text-xs"
                 />
               </div>
 
               <div>
-                <label className="block font-medium text-zinc-300 mb-1.5">
+                <label className="block font-medium text-[#66515e] mb-1.5">
                   Deskripsi / Panduan Produk
                 </label>
                 <textarea
@@ -355,13 +365,13 @@ export default function AdminProductsPage() {
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Instruksi dan deskripsi singkat produk..."
-                  className="w-full px-3 py-2 rounded-lg bg-[#0a0a0c] border border-[#27272a] text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-zinc-400 text-xs"
+                  className="w-full px-3 py-2 rounded-lg bg-[#fffaf7] border border-[#efdde2] text-[#392c35] placeholder-[#806b76] focus:outline-none focus:border-[#b83d64] text-xs"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-medium text-zinc-300 mb-1.5">
+                  <label className="block font-medium text-[#66515e] mb-1.5">
                     Harga (IDR)
                   </label>
                   <input
@@ -371,19 +381,19 @@ export default function AdminProductsPage() {
                     value={price}
                     onChange={(e) => setPrice(Number(e.target.value))}
                     placeholder="35000"
-                    className="w-full px-3 py-2 rounded-lg bg-[#0a0a0c] border border-[#27272a] text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-zinc-400 text-xs"
+                    className="w-full px-3 py-2 rounded-lg bg-[#fffaf7] border border-[#efdde2] text-[#392c35] placeholder-[#806b76] focus:outline-none focus:border-[#b83d64] text-xs"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-medium text-zinc-300 mb-1.5">
+                  <label className="block font-medium text-[#66515e] mb-1.5">
                     Tipe Fulfillment
                   </label>
                   <select
                     value={type}
                     disabled={!!editingProduct}
                     onChange={(e) => setType(e.target.value as ProductType)}
-                    className="w-full px-3 py-2 rounded-lg bg-[#0a0a0c] border border-[#27272a] text-zinc-100 focus:outline-none focus:border-zinc-400 text-xs"
+                    className="w-full px-3 py-2 rounded-lg bg-[#fffaf7] border border-[#efdde2] text-[#392c35] focus:outline-none focus:border-[#b83d64] text-xs"
                   >
                     <option value="LICENSE_KEY">LICENSE_KEY (Akun / Kode Unik)</option>
                     <option value="TEXT">TEXT (Teks / Link Statis)</option>
@@ -394,7 +404,7 @@ export default function AdminProductsPage() {
 
               {type === "TEXT" && (
                 <div>
-                  <label className="block font-medium text-zinc-300 mb-1.5">
+                  <label className="block font-medium text-[#66515e] mb-1.5">
                     Payload Teks / Link Panduan
                   </label>
                   <textarea
@@ -402,14 +412,14 @@ export default function AdminProductsPage() {
                     value={textPayload}
                     onChange={(e) => setTextPayload(e.target.value)}
                     placeholder="Link Google Drive, instruksi, atau kode akses..."
-                    className="w-full px-3 py-2 rounded-lg bg-[#0a0a0c] border border-[#27272a] text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-zinc-400 text-xs font-mono"
+                    className="w-full px-3 py-2 rounded-lg bg-[#fffaf7] border border-[#efdde2] text-[#392c35] placeholder-[#806b76] focus:outline-none focus:border-[#b83d64] text-xs font-mono"
                   />
                 </div>
               )}
 
               {type === "TELEGRAM_FILE" && (
                 <div>
-                  <label className="block font-medium text-zinc-300 mb-1.5">
+                  <label className="block font-medium text-[#66515e] mb-1.5">
                     Telegram File ID
                   </label>
                   <input
@@ -417,7 +427,7 @@ export default function AdminProductsPage() {
                     value={telegramFileId}
                     onChange={(e) => setTelegramFileId(e.target.value)}
                     placeholder="Contoh: BQACAgUAAxkBAAI..."
-                    className="w-full px-3 py-2 rounded-lg bg-[#0a0a0c] border border-[#27272a] text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-zinc-400 text-xs font-mono"
+                    className="w-full px-3 py-2 rounded-lg bg-[#fffaf7] border border-[#efdde2] text-[#392c35] placeholder-[#806b76] focus:outline-none focus:border-[#b83d64] text-xs font-mono"
                   />
                 </div>
               )}
@@ -428,25 +438,25 @@ export default function AdminProductsPage() {
                   id="activeCheck"
                   checked={active}
                   onChange={(e) => setActive(e.target.checked)}
-                  className="rounded bg-[#0a0a0c] border-zinc-700 text-white focus:ring-0 w-4 h-4"
+                  className="rounded bg-[#fffaf7] border-[#efdde2] text-[#b83d64] focus:ring-0 w-4 h-4"
                 />
-                <label htmlFor="activeCheck" className="text-xs text-zinc-300 font-medium cursor-pointer">
+                <label htmlFor="activeCheck" className="text-xs text-[#66515e] font-medium cursor-pointer">
                   Produk langsung aktif untuk dijual di bot Telegram
                 </label>
               </div>
 
-              <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-[#222226]">
+              <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-[#efdde2]">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 rounded-lg bg-[#1a1a1e] hover:bg-zinc-800 text-zinc-300 font-medium text-xs transition border border-[#27272a]"
+                  className="px-4 py-2 rounded-lg bg-[#fff0f3] hover:bg-[#fff0f3] text-[#66515e] font-medium text-xs transition border border-[#efdde2]"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-4 py-2 rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-xs transition disabled:opacity-50 shadow-sm"
+                  className="px-4 py-2 rounded-lg bg-[#b83d64] hover:bg-[#9c3054] text-white font-semibold text-xs transition disabled:opacity-50 shadow-sm"
                 >
                   {saving ? "Menyimpan..." : "Simpan Produk"}
                 </button>

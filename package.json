@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "bot:dev": "npx tsx --env-file=.env.local src/scripts/devBot.ts",
+    "payments:worker": "tsx --env-file-if-exists=.env.local src/scripts/paymentWorker.ts",
+    "firebase:rules": "tsx --env-file-if-exists=.env.local src/scripts/setFirebaseRules.ts",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
@@ -20,15 +22,14 @@
     "grammy": "^1.30.0",
     "lucide-react": "^0.453.0",
     "next": "^14.2.15",
-    "qrcode": "^1.5.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "tailwind-merge": "^2.5.4",
+    "tsx": "^4.23.15",
     "zod": "^3.23.8"
   },
   "devDependencies": {
     "@types/node": "^20.17.0",
-    "@types/qrcode": "^1.5.5",
     "@types/react": "^18.3.11",
     "@types/react-dom": "^18.3.1",
     "autoprefixer": "^10.4.20",

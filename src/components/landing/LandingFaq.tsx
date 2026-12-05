@@ -1,69 +1,23 @@
 "use client";
 
 import { useState } from "react";
+import { Plus } from "lucide-react";
 
-interface FaqItem {
-  q: string;
-  a: string;
-}
-
-const FAQS: FaqItem[] = [
-  {
-    q: "Bagaimana cara melakukan pembelian di bot?",
-    a: "Sangat mudah! Buka bot Telegram @j0eeys_bot, ketik /start, pilih menu 'Katalog Produk', pilih produk yang diinginkan, lalu klik 'Beli Sekarang'. Anda akan langsung menerima gambar QRIS untuk dibayar.",
-  },
-  {
-    q: "Aplikasi apa saja yang bisa digunakan untuk bayar QRIS?",
-    a: "Semua aplikasi perbankan (BCA, Mandiri Livin, BRImo, BNI, CIMB, Jago, SeaBank, dll) dan seluruh E-Wallet resmi (GoPay, OVO, DANA, ShopeePay, LinkAja, AstraPay) yang mendukung scan QRIS Bank Indonesia.",
-  },
-  {
-    q: "Berapa lama produk akan dikirim setelah pembayaran?",
-    a: "Pengiriman berlangsung 100% otomatis dalam waktu 1 hingga 5 detik setelah pembayaran Anda terverifikasi oleh sistem gateway perbankan.",
-  },
-  {
-    q: "Bagaimana jika ada kendala pada akun / produk yang dibeli?",
-    a: "Toko kami menyediakan garansi penggantian jika ada kendala pada akun yang diterima. Anda bisa langsung menghubungi CS kami melalui tombol 'Bantuan & Support' di bot Telegram.",
-  },
-  {
-    q: "Apakah toko ini buka 24 jam non-stop?",
-    a: "Ya! Sistem kami berjalan di cloud server 24/7 tanpa henti, sehingga Anda dapat melakukan transaksi kapan saja, baik siang maupun tengah malam.",
-  },
+const FAQS = [
+  { q: "Gimana cara belanja di j0eeys?", a: "Buka bot Telegram @j0eeys_bot, ketik /start, lalu pilih menu Katalog Produk. Pilih produk yang kamu mau dan klik Beli Sekarang. Bot akan mengirimkan QRIS untuk pembayaranmu." },
+  { q: "Bisa bayar pakai apa aja?", a: "Kamu bisa menggunakan mobile banking atau e-wallet yang mendukung QRIS, seperti BCA mobile, Livin’ by Mandiri, BRImo, GoPay, OVO, DANA, dan ShopeePay. Cukup scan QRIS yang dikirim bot dan selesaikan pembayaran." },
+  { q: "Kapan produknya dikirim?", a: "Produk dikirim otomatis ke chat Telegram setelah pembayaran terverifikasi. Detail akun, lisensi, atau file bisa langsung kamu temukan di percakapan dengan bot." },
+  { q: "Kalau ada kendala, harus hubungi siapa?", a: "Buka menu Bantuan & Support di bot Telegram untuk menghubungi layanan bantuan. Sertakan detail pesanan dan kendala yang kamu alami agar lebih mudah dibantu. Ketentuan garansi mengikuti produk yang kamu beli." },
+  { q: "Bisa belanja tengah malam juga?", a: "Bisa! Bot melayani pembelian otomatis selama 24 jam, setiap hari. Kamu dapat memilih produk, membayar, dan menerima pesanan tanpa menunggu konfirmasi admin." },
 ];
 
 export default function LandingFaq() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
-
   return (
-    <div className="space-y-3 max-w-3xl mx-auto">
-      {FAQS.map((faq, idx) => {
-        const isOpen = openIndex === idx;
-        return (
-          <div
-            key={idx}
-            className="rounded-xl bg-[#121215] border border-[#27272a] overflow-hidden transition-all duration-200"
-          >
-            <button
-              onClick={() => setOpenIndex(isOpen ? null : idx)}
-              className="w-full p-4 sm:p-5 text-left flex items-center justify-between gap-4 hover:bg-[#18181b]/50 transition"
-            >
-              <span className="font-semibold text-sm sm:text-base text-zinc-100">
-                {faq.q}
-              </span>
-              <span
-                className={`w-6 h-6 rounded-full bg-[#1e1e24] flex items-center justify-center text-xs text-zinc-400 shrink-0 transition-transform duration-200 ${
-                  isOpen ? "rotate-180 text-white bg-zinc-700" : ""
-                }`}
-              >
-                ▼
-              </span>
-            </button>
-            {isOpen && (
-              <div className="px-4 pb-4 sm:px-5 sm:pb-5 pt-0 text-xs sm:text-sm text-zinc-400 leading-relaxed border-t border-[#222226] mt-2">
-                {faq.a}
-              </div>
-            )}
-          </div>
-        );
+    <div className="faq-list">
+      {FAQS.map((faq, index) => {
+        const isOpen = openIndex === index;
+        return <div key={faq.q} className={`faq-item ${isOpen ? "faq-open" : ""}`}><h3><button id={`faq-question-${index}`} type="button" onClick={() => setOpenIndex(isOpen ? null : index)} aria-expanded={isOpen} aria-controls={`faq-answer-${index}`}><span>{faq.q}</span><Plus size={18} className={isOpen ? "faq-plus is-open" : "faq-plus"} aria-hidden="true" /></button></h3><div id={`faq-answer-${index}`} role="region" aria-labelledby={`faq-question-${index}`} hidden={!isOpen} className="faq-answer">{faq.a}</div></div>;
       })}
     </div>
   );

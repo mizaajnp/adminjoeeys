@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Order, PaymentRecord, FulfillmentRecord, OrderStatus } from "@/types/database";
+import type { Order, PaymentRecord, FulfillmentRecord } from "@/types/database";
 
 interface OrderDetailResponse {
   order: Order;
@@ -21,9 +21,19 @@ export default function AdminOrdersPage() {
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [reconcileLoading, setReconcileLoading] = useState(false);
   const [headerMessage, setHeaderMessage] = useState<string | null>(null);
+  const [copiedField, setCopiedField] = useState<string | null>(null);
 
   useEffect(() => {
     fetchOrders();
+    const params = new URLSearchParams(window.location.search);
+    const initialStatus = params.get("status");
+    const initialOrderId = params.get("orderId");
+    if (initialStatus) {
+      setStatusFilter(initialStatus);
+    }
+    if (initialOrderId) {
+      openOrderDetail(initialOrderId);
+    }
   }, []);
 
   async function fetchOrders() {
@@ -58,24 +68,47 @@ export default function AdminOrdersPage() {
     }
   }
 
-  async function handleCheckStatus() {
-    if (!selectedOrderId) return;
-    setActionLoading(true);
-    setActionMessage(null);
+  async function handleCopy(label: string, value: string) {
     try {
-      const res = await fetch(`/api/admin/orders/${selectedOrderId}/sync`, {
+      await navigator.clipboard.writeText(value);
+      setCopiedField(label);
+      setTimeout(() => setCopiedField((prev) => (prev === label ? null : prev)), 1500);
+    } catch {
+      // ignore clipboard unavailability
+    }
+  }
+
+  async function handleCheckStatus(orderIdOverride?: string) {
+    const id = orderIdOverride || selectedOrderId;
+    if (!id) return;
+    const fromTableRow = Boolean(orderIdOverride);
+    setActionLoading(true);
+    if (fromTableRow) setHeaderMessage(null);
+    else setActionMessage(null);
+
+    try {
+      const res = await fetch(`/api/admin/orders/${id}/check-status`, {
         method: "POST",
       });
       const data = await res.json();
       if (res.ok) {
-        setActionMessage(`✅ Sinkronisasi Berhasil: Status pesanan ${data.order?.status}`);
-        openOrderDetail(selectedOrderId);
+        const gatewayStatus = data.providerStatus?.status || "diperbarui";
+        const msg = `✅ Sinkronisasi Berhasil: Status gateway ${gatewayStatus}`;
+        if (fromTableRow) setHeaderMessage(msg);
+        else setActionMessage(msg);
+        if (selectedOrderId === id) {
+          openOrderDetail(id);
+        }
         fetchOrders();
       } else {
-        setActionMessage(`❌ Gagal: ${data.error || "Gagal sinkronisasi status"}`);
+        const errMsg = `❌ Gagal: ${data.error || "Gagal sinkronisasi status"}`;
+        if (fromTableRow) setHeaderMessage(errMsg);
+        else setActionMessage(errMsg);
       }
     } catch {
-      setActionMessage("❌ Terjadi kesalahan jaringan");
+      const errMsg = "❌ Terjadi kesalahan jaringan";
+      if (fromTableRow) setHeaderMessage(errMsg);
+      else setActionMessage(errMsg);
     } finally {
       setActionLoading(false);
     }
@@ -126,7 +159,7 @@ export default function AdminOrdersPage() {
         setHeaderMessage(`✅ ${data.message}`);
         fetchOrders();
       } else {
-        setHeaderMessage(`❌ ${data.error || "Gagal memproses auto-expire"}`);
+        setHeaderMessage(`❌ ${data.error || "Gagal memproses sinkronisasi"}`);
       }
     } catch {
       setHeaderMessage("❌ Terjadi kesalahan saat memeriksa pesanan");
@@ -140,12 +173,19 @@ export default function AdminOrdersPage() {
     setActionLoading(true);
     setActionMessage(null);
     try {
-      const res = await fetch(`/api/admin/orders/${selectedOrderId}/retry`, {
+      const res = await fetch(`/api/admin/orders/${selectedOrderId}/retry-fulfillment`, {
         method: "POST",
       });
       const data = await res.json();
       if (res.ok) {
-        setActionMessage("✅ Pengiriman produk berhasil dikirim ulang ke buyer");
+        const fulfillmentStatus = data.fulfillment?.status;
+        if (fulfillmentStatus === "SENT") {
+          setActionMessage("✅ Pengiriman produk berhasil dikirim ke buyer");
+        } else {
+          setActionMessage(
+            `⚠️ Status fulfillment: ${fulfillmentStatus || "TIDAK DIKETAHUI"}${data.fulfillment?.error ? ` — ${data.fulfillment.error}` : ""}`
+          );
+        }
         openOrderDetail(selectedOrderId);
         fetchOrders();
       } else {
@@ -157,6 +197,8 @@ export default function AdminOrdersPage() {
       setActionLoading(false);
     }
   }
+
+  const manualReviewCount = orders.filter((o) => o.status === "MANUAL_REVIEW").length;
 
   const filteredOrders = orders.filter((o) => {
     const matchesStatus = statusFilter === "ALL" || o.status === statusFilter;
@@ -172,89 +214,119 @@ export default function AdminOrdersPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-zinc-100 font-sans">
+          <h1 className="text-xl font-bold tracking-tight text-[#392c35] font-sans">
             Daftar Pesanan (Orders)
           </h1>
-          <p className="text-xs text-zinc-400">
-            Kelola transaksi, pantau status Midtrans QRIS, pembatalan &amp; pengembalian stok otomatis.
+          <p className="text-xs text-[#806b76]">
+            Kelola transaksi, pantau status QRISGate, pembayaran &amp; pengembalian stok otomatis.
           </p>
         </div>
 
-        <button
-          onClick={handleTriggerReconcile}
-          disabled={reconcileLoading}
-          className="px-3.5 py-2 rounded-lg bg-[#18181b] hover:bg-zinc-800 text-zinc-200 text-xs font-semibold border border-[#27272a] transition flex items-center gap-2 self-start disabled:opacity-50"
-        >
-          <span>{reconcileLoading ? "⏳ Memeriksa..." : "🔄 Cek & Auto-Expirekan Lewat Waktu"}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start">
+          <button
+            onClick={fetchOrders}
+            disabled={loading}
+            className="px-3.5 py-2 rounded-lg bg-white hover:bg-[#fff0f3] text-[#53414d] text-xs font-medium border border-[#efdde2] transition disabled:opacity-50"
+          >
+            ↻ Refresh
+          </button>
+          <button
+            onClick={handleTriggerReconcile}
+            disabled={reconcileLoading}
+            className="px-3.5 py-2 rounded-lg bg-[#fff0f3] hover:bg-[#f1dbe2] text-[#53414d] text-xs font-semibold border border-[#efdde2] transition flex items-center gap-2 disabled:opacity-50"
+          >
+            <span>{reconcileLoading ? "⏳ Memeriksa..." : "🔄 Cek & Auto-Expirekan Lewat Waktu"}</span>
+          </button>
+        </div>
       </div>
 
       {headerMessage && (
-        <div className="p-3 rounded-xl bg-[#121215] border border-zinc-700 text-zinc-200 text-xs flex items-center justify-between">
+        <div className="p-3 rounded-xl bg-white border border-[#efdde2] text-[#53414d] text-xs flex items-center justify-between">
           <span>{headerMessage}</span>
-          <button onClick={() => setHeaderMessage(null)} className="text-zinc-500 hover:text-white">✕</button>
+          <button onClick={() => setHeaderMessage(null)} className="text-[#806b76] hover:text-[#392c35]">✕</button>
         </div>
       )}
 
       {/* Filter & Search Bar */}
-      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 p-2 rounded-xl bg-[#121215] border border-[#27272a]">
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 p-2 rounded-xl bg-white border border-[#efdde2]">
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0">
           <button
             onClick={() => setStatusFilter("ALL")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap ${
               statusFilter === "ALL"
-                ? "bg-zinc-100 text-zinc-950 font-semibold"
-                : "text-zinc-400 hover:text-zinc-200 hover:bg-[#18181b]"
+                ? "bg-[#b83d64] text-white font-semibold"
+                : "text-[#806b76] hover:text-[#53414d] hover:bg-[#fff0f3]"
             }`}
           >
             Semua
           </button>
           <button
             onClick={() => setStatusFilter("PAYMENT_PENDING")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap ${
               statusFilter === "PAYMENT_PENDING"
-                ? "bg-zinc-100 text-zinc-950 font-semibold"
-                : "text-zinc-400 hover:text-zinc-200 hover:bg-[#18181b]"
+                ? "bg-[#b83d64] text-white font-semibold"
+                : "text-[#806b76] hover:text-[#53414d] hover:bg-[#fff0f3]"
             }`}
           >
             Menunggu Bayar
           </button>
           <button
             onClick={() => setStatusFilter("PAID")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap ${
               statusFilter === "PAID"
-                ? "bg-zinc-100 text-zinc-950 font-semibold"
-                : "text-zinc-400 hover:text-zinc-200 hover:bg-[#18181b]"
+                ? "bg-[#b83d64] text-white font-semibold"
+                : "text-[#806b76] hover:text-[#53414d] hover:bg-[#fff0f3]"
             }`}
           >
             Terbayar
           </button>
           <button
             onClick={() => setStatusFilter("COMPLETED")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap ${
               statusFilter === "COMPLETED"
-                ? "bg-zinc-100 text-zinc-950 font-semibold"
-                : "text-zinc-400 hover:text-zinc-200 hover:bg-[#18181b]"
+                ? "bg-[#b83d64] text-white font-semibold"
+                : "text-[#806b76] hover:text-[#53414d] hover:bg-[#fff0f3]"
             }`}
           >
             Selesai
           </button>
           <button
+            onClick={() => setStatusFilter("MANUAL_REVIEW")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap flex items-center gap-1.5 ${
+              statusFilter === "MANUAL_REVIEW"
+                ? "bg-[#b83d64] text-white font-semibold"
+                : "text-[#806b76] hover:text-[#53414d] hover:bg-[#fff0f3]"
+            }`}
+          >
+            <span>Perlu Review</span>
+            {manualReviewCount > 0 && (
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                  statusFilter === "MANUAL_REVIEW"
+                    ? "bg-white text-[#b83d64]"
+                    : "bg-rose-100 text-rose-700"
+                }`}
+              >
+                {manualReviewCount}
+              </span>
+            )}
+          </button>
+          <button
             onClick={() => setStatusFilter("PAYMENT_EXPIRED")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap ${
               statusFilter === "PAYMENT_EXPIRED"
-                ? "bg-zinc-100 text-zinc-950 font-semibold"
-                : "text-zinc-400 hover:text-zinc-200 hover:bg-[#18181b]"
+                ? "bg-[#b83d64] text-white font-semibold"
+                : "text-[#806b76] hover:text-[#53414d] hover:bg-[#fff0f3]"
             }`}
           >
             Kedaluwarsa
           </button>
           <button
             onClick={() => setStatusFilter("CANCELLED")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap ${
               statusFilter === "CANCELLED"
-                ? "bg-zinc-100 text-zinc-950 font-semibold"
-                : "text-zinc-400 hover:text-zinc-200 hover:bg-[#18181b]"
+                ? "bg-[#b83d64] text-white font-semibold"
+                : "text-[#806b76] hover:text-[#53414d] hover:bg-[#fff0f3]"
             }`}
           >
             Dibatalkan
@@ -267,27 +339,27 @@ export default function AdminOrdersPage() {
             placeholder="Cari Order ID / User ID / Produk..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full px-3 py-1.5 rounded-lg bg-[#0a0a0c] border border-[#27272a] text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-zinc-400"
+            className="w-full px-3 py-1.5 rounded-lg bg-[#fffaf7] border border-[#efdde2] text-xs text-[#53414d] placeholder-[#806b76] focus:outline-none focus:border-[#b83d64]"
           />
         </div>
       </div>
 
       {loading ? (
-        <div className="p-16 text-center text-xs text-zinc-500">Memuat data pesanan...</div>
+        <div className="p-16 text-center text-xs text-[#806b76]">Memuat data pesanan...</div>
       ) : filteredOrders.length === 0 ? (
-        <div className="p-12 text-center rounded-xl bg-[#121215] border border-[#27272a] space-y-3">
+        <div className="p-12 text-center rounded-xl bg-white border border-[#efdde2] space-y-3">
           <div className="text-3xl">🧾</div>
-          <div className="text-sm font-semibold text-zinc-200">Belum Ada Pesanan</div>
-          <p className="text-xs text-zinc-400 max-w-sm mx-auto">
+          <div className="text-sm font-semibold text-[#53414d]">Belum Ada Pesanan</div>
+          <p className="text-xs text-[#806b76] max-w-sm mx-auto">
             {searchQuery
               ? "Tidak ada pesanan yang sesuai dengan kata kunci pencarian Anda."
               : "Pesanan yang dibuat oleh pembeli melalui bot Telegram akan muncul secara otomatis di sini."}
           </p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-[#27272a] bg-[#121215] shadow-sm">
-          <table className="w-full text-left text-xs text-zinc-300">
-            <thead className="bg-[#0e0e11] text-[11px] uppercase tracking-wider text-zinc-400 font-semibold border-b border-[#27272a]">
+        <div className="overflow-x-auto rounded-xl border border-[#efdde2] bg-white shadow-sm">
+          <table className="w-full text-left text-xs text-[#66515e]">
+            <thead className="bg-[#fff6f7] text-[11px] uppercase tracking-wider text-[#806b76] font-semibold border-b border-[#efdde2]">
               <tr>
                 <th className="px-5 py-3.5">Order ID</th>
                 <th className="px-5 py-3.5">Buyer Telegram ID</th>
@@ -298,80 +370,87 @@ export default function AdminOrdersPage() {
                 <th className="px-5 py-3.5 text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#222226] font-sans text-xs">
+            <tbody className="divide-y divide-[#efdde2] font-sans text-xs">
               {filteredOrders.map((ord) => {
                 let statusBadge = (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-700/20 text-zinc-400 border border-zinc-700/30 font-mono">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#fff0f3] text-[#806b76] border border-[#efdde2] font-mono">
                     {ord.status}
                   </span>
                 );
 
                 if (ord.status === "COMPLETED") {
                   statusBadge = (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono">
                       COMPLETED
                     </span>
                   );
                 } else if (ord.status === "PAID" || ord.status === "FULFILLING") {
                   statusBadge = (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20 font-mono">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#fff0f3] text-[#b83d64] border border-[#efdde2] font-mono">
                       {ord.status}
                     </span>
                   );
                 } else if (ord.status === "PAYMENT_PENDING") {
                   statusBadge = (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20 font-mono">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 font-mono">
                       PENDING
+                    </span>
+                  );
+                } else if (ord.status === "MANUAL_REVIEW") {
+                  statusBadge = (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200 font-mono">
+                      PERLU REVIEW
                     </span>
                   );
                 } else if (ord.status === "PAYMENT_EXPIRED") {
                   statusBadge = (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-500/10 text-zinc-400 border border-zinc-500/20 font-mono">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#fff0f3] text-[#806b76] border border-[#efdde2] font-mono">
                       EXPIRED
                     </span>
                   );
                 } else if (ord.status === "CANCELLED") {
                   statusBadge = (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20 font-mono">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200 font-mono">
                       CANCELLED
                     </span>
                   );
                 }
 
                 return (
-                  <tr key={ord.orderId} className="hover:bg-[#18181b]/50 transition">
-                    <td className="px-5 py-4 font-mono font-bold text-zinc-100">
+                  <tr key={ord.orderId} className="hover:bg-[#fff0f3]/60 transition">
+                    <td className="px-5 py-4 font-mono font-bold text-[#392c35]">
                       #{ord.orderId}
                     </td>
-                    <td className="px-5 py-4 font-mono text-zinc-400">
+                    <td className="px-5 py-4 font-mono text-[#806b76]">
                       {ord.telegramUserId}
                     </td>
-                    <td className="px-5 py-4 font-medium text-zinc-200">
+                    <td className="px-5 py-4 font-medium text-[#53414d]">
                       <div className="font-semibold">{ord.productNameSnapshot}</div>
-                      <div className="text-[10px] text-zinc-400 font-mono">
+                      <div className="text-[10px] text-[#806b76] font-mono">
                         {ord.quantity ? `${ord.quantity} unit • ` : ""}{ord.productTypeSnapshot}
                       </div>
                     </td>
-                    <td className="px-5 py-4 font-bold text-zinc-100">
+                    <td className="px-5 py-4 font-bold text-[#392c35]">
                       Rp{ord.amount.toLocaleString("id-ID")}
                     </td>
                     <td className="px-5 py-4">{statusBadge}</td>
-                    <td className="px-5 py-4 text-zinc-400 text-[11px]">
+                    <td className="px-5 py-4 text-[#806b76] text-[11px]">
                       {new Date(ord.createdAt).toLocaleString("id-ID")}
                     </td>
-                    <td className="px-5 py-4 text-right space-x-1.5">
+                    <td className="px-5 py-4 text-right space-x-1.5 whitespace-nowrap">
                       {ord.status === "PAYMENT_PENDING" && (
                         <button
-                          onClick={() => handleCancelOrder(ord.orderId)}
-                          className="px-2.5 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-[11px] font-medium border border-rose-500/20 transition"
-                          title="Batalkan & Kembalikan Stok"
+                          onClick={() => handleCheckStatus(ord.orderId)}
+                          disabled={actionLoading}
+                          className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-[#fff0f3] text-[#53414d] text-[11px] font-medium border border-[#efdde2] transition disabled:opacity-50"
+                          title="Sinkronkan Status dari Gateway"
                         >
-                          ✕ Batal
+                          🔄 Sync
                         </button>
                       )}
                       <button
                         onClick={() => openOrderDetail(ord.orderId)}
-                        className="px-3 py-1.5 rounded-lg bg-[#1a1a1e] hover:bg-zinc-700 text-[11px] font-medium text-zinc-200 border border-[#2e2e33] transition"
+                        className="px-3 py-1.5 rounded-lg bg-[#fff0f3] hover:bg-[#f1dbe2] text-[11px] font-medium text-[#53414d] border border-[#efdde2] transition"
                       >
                         Detail
                       </button>
@@ -384,174 +463,213 @@ export default function AdminOrdersPage() {
         </div>
       )}
 
-      {/* Order Detail Modal (Stitch Style) */}
+      {/* Order Detail Modal  */}
       {selectedOrderId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="w-full max-w-2xl p-6 rounded-2xl bg-[#121215] border border-[#27272a] shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-[#222226] pb-3">
-              <div>
-                <h2 className="text-base font-bold text-zinc-100 font-mono">
-                  Order #{selectedOrderId}
-                </h2>
-                <div className="text-xs text-zinc-400">Detail status pesanan, pembayaran, dan fulfillment</div>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#392c35]/40 backdrop-blur-sm">
+          <div role="dialog" aria-modal="true" aria-labelledby="order-detail-title" className="w-full max-w-2xl p-6 rounded-2xl bg-white border border-[#efdde2] shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-3 border-b border-[#efdde2] pb-3">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 id="order-detail-title" className="text-base font-bold text-[#392c35] font-mono break-all">
+                    Order #{selectedOrderId}
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy("orderId", selectedOrderId)}
+                    className="px-2 py-0.5 rounded bg-[#fff0f3] hover:bg-[#f1dbe2] text-[10px] font-medium text-[#53414d] border border-[#efdde2] transition"
+                  >
+                    {copiedField === "orderId" ? "✓ Disalin" : "Salin"}
+                  </button>
+                </div>
+                <div className="text-xs text-[#806b76]">Detail status pesanan, pembayaran, dan fulfillment</div>
               </div>
               <button
                 onClick={() => setSelectedOrderId(null)}
-                className="text-zinc-400 hover:text-white text-sm"
+                aria-label="Tutup detail pesanan"
+                className="shrink-0 p-2 text-[#806b76] hover:text-[#392c35] text-sm"
               >
                 ✕
               </button>
             </div>
 
             {detailLoading ? (
-              <div className="p-12 text-center text-zinc-500 text-xs">Memuat detail pesanan...</div>
+              <div className="p-12 text-center text-[#806b76] text-xs">Memuat detail pesanan...</div>
             ) : orderDetail ? (
               <div className="space-y-4 text-xs">
                 {actionMessage && (
-                  <div className="p-3 rounded-xl bg-[#0a0a0c] border border-[#27272a] text-zinc-200 font-medium">
+                  <div className="p-3 rounded-xl bg-[#fffaf7] border border-[#efdde2] text-[#53414d] font-medium">
                     {actionMessage}
                   </div>
                 )}
 
                 {/* Section 1: Order Info */}
-                <div className="p-4 rounded-xl bg-[#0a0a0c] border border-[#27272a] grid grid-cols-2 gap-3">
+                <div className="p-4 rounded-xl bg-[#fffaf7] border border-[#efdde2] grid grid-cols-1 sm:grid-cols-2 gap-3 [overflow-wrap:anywhere]">
                   <div>
-                    <span className="text-zinc-500 text-[11px]">Produk &amp; Jumlah:</span>
-                    <div className="font-semibold text-zinc-100 mt-0.5">
+                    <span className="text-[#806b76] text-[11px]">Produk &amp; Jumlah:</span>
+                    <div className="font-semibold text-[#392c35] mt-0.5">
                       {orderDetail.order.productNameSnapshot} ({orderDetail.order.quantity || 1} unit)
                     </div>
                   </div>
                   <div>
-                    <span className="text-zinc-500 text-[11px]">Total Pembayaran:</span>
-                    <div className="font-bold text-zinc-100 mt-0.5">
+                    <span className="text-[#806b76] text-[11px]">Total Pembayaran:</span>
+                    <div className="font-bold text-[#392c35] mt-0.5">
                       Rp{orderDetail.order.amount.toLocaleString("id-ID")}
                     </div>
                   </div>
                   <div>
-                    <span className="text-zinc-500 text-[11px]">Status Pesanan:</span>
-                    <div className="font-mono font-bold text-blue-400 mt-0.5">
+                    <span className="text-[#806b76] text-[11px]">Status Pesanan:</span>
+                    <div className="font-mono font-bold text-[#b83d64] mt-0.5">
                       {orderDetail.order.status}
                     </div>
                   </div>
                   <div>
-                    <span className="text-zinc-500 text-[11px]">Buyer Telegram User ID:</span>
-                    <div className="font-mono text-zinc-300 mt-0.5">
-                      {orderDetail.order.telegramUserId}
+                    <span className="text-[#806b76] text-[11px]">Buyer Telegram User ID:</span>
+                    <div className="flex items-center gap-2 mt-0.5">
+                      <span className="font-mono text-[#66515e]">
+                        {orderDetail.order.telegramUserId}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy("userId", orderDetail.order.telegramUserId)}
+                        className="px-2 py-0.5 rounded bg-white hover:bg-[#fff0f3] text-[10px] font-medium text-[#53414d] border border-[#efdde2] transition"
+                      >
+                        {copiedField === "userId" ? "✓ Disalin" : "Salin"}
+                      </button>
                     </div>
                   </div>
                   {(orderDetail.order.stockIds || orderDetail.order.stockId) && (
-                    <div className="col-span-2">
-                      <span className="text-zinc-500 text-[11px]">Stock ID Terkunci ({orderDetail.order.quantity || 1} Unit):</span>
-                      <div className="font-mono text-xs text-zinc-300 mt-0.5 bg-[#121215] p-2 rounded border border-[#222226]">
+                    <div className="sm:col-span-2">
+                      <span className="text-[#806b76] text-[11px]">Stock ID Terkunci ({orderDetail.order.quantity || 1} Unit):</span>
+                      <div className="font-mono text-xs text-[#66515e] mt-0.5 bg-white p-2 rounded border border-[#efdde2]">
                         {orderDetail.order.stockIds?.join(", ") || orderDetail.order.stockId}
                       </div>
                     </div>
                   )}
                   <div>
-                    <span className="text-zinc-500 text-[11px]">Waktu Order:</span>
-                    <div className="text-zinc-400 mt-0.5">
+                    <span className="text-[#806b76] text-[11px]">Waktu Order:</span>
+                    <div className="text-[#806b76] mt-0.5">
                       {new Date(orderDetail.order.createdAt).toLocaleString("id-ID")}
                     </div>
                   </div>
                 </div>
 
                 {/* Section 2: Payment Details */}
-                <div className="p-4 rounded-xl bg-[#0a0a0c] border border-[#27272a] space-y-2">
-                  <div className="font-semibold text-zinc-300">Status Pembayaran Midtrans QRIS:</div>
+                <div className="p-4 rounded-xl bg-[#fffaf7] border border-[#efdde2] space-y-2">
+                  <div className="font-semibold text-[#66515e]">Status Pembayaran {orderDetail.payment?.provider || "QRISGate"}:</div>
                   {orderDetail.payment ? (
-                    <div className="grid grid-cols-2 gap-2 text-zinc-400">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[#806b76] [overflow-wrap:anywhere]">
                       <div>
-                        Provider Order ID:{" "}
-                        <span className="text-zinc-200 font-mono">
+                        ID Transaksi Gateway:{" "}
+                        <span className="text-[#53414d] font-mono">
                           {orderDetail.payment.providerOrderId}
                         </span>
                       </div>
                       <div>
                         Status Payment:{" "}
-                        <span className="text-emerald-400 font-mono font-bold">
+                        <span className="text-emerald-700 font-mono font-bold">
                           {orderDetail.payment.status}
                         </span>
                       </div>
+                      {orderDetail.payment.totalAmount !== undefined && (
+                        <div>Total bayar tepat: <span className="font-mono">Rp{orderDetail.payment.totalAmount}</span></div>
+                      )}
                     </div>
                   ) : (
-                    <div className="text-zinc-500">Record pembayaran belum dibuat</div>
+                    <div className="text-[#806b76]">Record pembayaran belum dibuat</div>
                   )}
                 </div>
 
                 {/* Section 3: Fulfillment Details */}
-                <div className="p-4 rounded-xl bg-[#0a0a0c] border border-[#27272a] space-y-2">
-                  <div className="font-semibold text-zinc-300">Pengiriman Produk (Fulfillment):</div>
+                <div className="p-4 rounded-xl bg-[#fffaf7] border border-[#efdde2] space-y-2">
+                  <div className="font-semibold text-[#66515e]">Pengiriman Produk (Fulfillment):</div>
                   {orderDetail.fulfillment ? (
-                    <div className="space-y-2 text-zinc-400">
+                    <div className="space-y-2 text-[#806b76]">
                       <div className="flex items-center gap-4">
                         <div>
                           Status:{" "}
-                          <span className="text-zinc-200 font-bold font-mono">
+                          <span className="text-[#53414d] font-bold font-mono">
                             {orderDetail.fulfillment.status}
                           </span>
                         </div>
                         <div>
                           Percobaan:{" "}
-                          <span className="text-zinc-200 font-mono">
+                          <span className="text-[#53414d] font-mono">
                             {orderDetail.fulfillment.attempts}x
                           </span>
                         </div>
                       </div>
                       {orderDetail.fulfillment.deliveredPayload && (
                         <div>
-                          <div className="text-zinc-500 text-[11px] mb-1">Payload Terkirim ke Buyer:</div>
-                          <pre className="p-3 rounded-lg bg-[#121215] border border-[#27272a] text-amber-300 font-mono text-xs overflow-x-auto select-all">
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="text-[#806b76] text-[11px]">Payload Terkirim ke Buyer:</span>
+                            <button
+                              type="button"
+                              onClick={() => handleCopy("payload", orderDetail.fulfillment!.deliveredPayload!)}
+                              className="px-2 py-0.5 rounded bg-white hover:bg-[#fff0f3] text-[10px] font-medium text-[#53414d] border border-[#efdde2] transition"
+                            >
+                              {copiedField === "payload" ? "✓ Disalin" : "Salin"}
+                            </button>
+                          </div>
+                          <pre className="p-3 rounded-lg bg-white border border-[#efdde2] text-amber-800 font-mono text-xs overflow-x-auto select-all">
                             {orderDetail.fulfillment.deliveredPayload}
                           </pre>
                         </div>
                       )}
                       {orderDetail.fulfillment.error && (
-                        <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs">
+                        <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
                           Error: {orderDetail.fulfillment.error}
                         </div>
                       )}
                     </div>
                   ) : (
-                    <div className="text-zinc-500">Belum ada proses fulfillment</div>
+                    <div className="text-[#806b76]">Belum ada proses fulfillment</div>
                   )}
                 </div>
 
                 {/* Action Buttons */}
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#222226]">
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleCheckStatus}
-                      disabled={actionLoading}
-                      className="px-4 py-2 rounded-lg bg-[#1a1a1e] hover:bg-zinc-800 text-zinc-200 font-medium text-xs border border-[#27272a] transition disabled:opacity-50"
-                    >
-                      🔄 Cek Status Midtrans (Sync)
-                    </button>
-
-                    {orderDetail.order.status === "PAYMENT_PENDING" && (
+                <div className="space-y-2 pt-3 border-t border-[#efdde2]">
+                  {orderDetail.order.status === "PAYMENT_PENDING" && orderDetail.payment?.provider === "QRISGATE" && (
+                    <div className="text-[11px] text-[#806b76]">
+                      Tautan QRISGate kedaluwarsa otomatis setelah batas waktu dan stok dilepas setelah konfirmasi gateway.
+                    </div>
+                  )}
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => handleCancelOrder()}
+                        onClick={() => handleCheckStatus()}
                         disabled={actionLoading}
-                        className="px-4 py-2 rounded-lg bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 font-medium text-xs border border-rose-500/30 transition disabled:opacity-50"
+                        className="px-4 py-2 rounded-lg bg-[#fff0f3] hover:bg-[#f1dbe2] text-[#53414d] font-medium text-xs border border-[#efdde2] transition disabled:opacity-50"
                       >
-                        ❌ Batalkan &amp; Kembalikan Stok
+                        🔄 Cek Status Gateway (Sync)
+                      </button>
+
+                      {orderDetail.order.status === "PAYMENT_PENDING" &&
+                        orderDetail.payment?.provider !== "QRISGATE" && (
+                        <button
+                          type="button"
+                          onClick={() => handleCancelOrder()}
+                          disabled={actionLoading}
+                          className="px-4 py-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-medium text-xs border border-rose-200 transition disabled:opacity-50"
+                        >
+                          ❌ Batalkan &amp; Kembalikan Stok
+                        </button>
+                      )}
+                    </div>
+
+                    {(orderDetail.order.status === "PAID" ||
+                      orderDetail.order.status === "MANUAL_REVIEW" ||
+                      orderDetail.fulfillment?.status === "FAILED") && (
+                      <button
+                        type="button"
+                        onClick={handleRetryFulfillment}
+                        disabled={actionLoading}
+                        className="px-4 py-2 rounded-lg bg-[#b83d64] hover:bg-[#9c3054] text-white font-semibold text-xs transition disabled:opacity-50 shadow-sm"
+                      >
+                        ⚡ Retry Pengiriman Produk
                       </button>
                     )}
                   </div>
-
-                  {(orderDetail.order.status === "PAID" ||
-                    orderDetail.order.status === "MANUAL_REVIEW" ||
-                    orderDetail.fulfillment?.status === "FAILED") && (
-                    <button
-                      type="button"
-                      onClick={handleRetryFulfillment}
-                      disabled={actionLoading}
-                      className="px-4 py-2 rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-xs transition disabled:opacity-50 shadow-sm"
-                    >
-                      ⚡ Retry Pengiriman Produk
-                    </button>
-                  )}
                 </div>
               </div>
             ) : null}

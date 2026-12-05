@@ -1,5 +1,7 @@
 # FINAL PRD — Telegram AutoStore dengan QRIS Dinamis, Web Admin, Firebase RTDB & Vercel
 
+> Arsip spesifikasi awal. Konfigurasi pembayaran yang berlaku hanya QRISGate; lihat [panduan saat ini](QRISGATE.md). Referensi provider lain di bawah merupakan riwayat desain, bukan persyaratan deployment.
+
 **Versi:** 2.0 Final  
 **Tanggal:** 17 Agustus 2026  
 **Status:** Ready for AI Coding Agent Execution  
@@ -2152,15 +2154,17 @@ TELEGRAM_BOT_TOKEN=
 TELEGRAM_WEBHOOK_SECRET=
 ```
 
-## 49.4 Midtrans
+## 49.4 QRISGate
+
+Konfigurasi server yang berlaku: lihat [panduan QRISGate](QRISGATE.md).
 
 ```text
-MIDTRANS_SERVER_KEY=
-MIDTRANS_CLIENT_KEY=
-MIDTRANS_IS_PRODUCTION=false
+QRISGATE_BASE_URL=https://qrisgate.web.id
+QRISGATE_API_KEY=
+QRISGATE_WEBHOOK_SECRET=
 ```
 
-Client key hanya expose jika benar-benar dibutuhkan browser. Untuk bot QR flow server-side, hindari expose jika tidak diperlukan.
+Seluruh kredensial gateway hanya digunakan di server.
 
 ## 49.5 App
 
@@ -3198,10 +3202,10 @@ NEXT_PUBLIC_FIREBASE_DATABASE_URL=
 TELEGRAM_BOT_TOKEN=
 TELEGRAM_WEBHOOK_SECRET=
 
-# Midtrans
-MIDTRANS_SERVER_KEY=
-MIDTRANS_CLIENT_KEY=
-MIDTRANS_IS_PRODUCTION=false
+# QRISGate
+QRISGATE_BASE_URL=https://qrisgate.web.id
+QRISGATE_API_KEY=
+QRISGATE_WEBHOOK_SECRET=
 ```
 
 `.env.example` tidak boleh berisi secret asli.

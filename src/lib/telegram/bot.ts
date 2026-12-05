@@ -1,8 +1,11 @@
-import { Bot, InlineKeyboard, InputFile } from "grammy";
+import { Bot, InlineKeyboard, InputFile, type Context } from "grammy";
 import { getData, updatePaths } from "@/lib/firebase/rtdb";
 import { getAllProducts, getProductById } from "@/lib/services/productService";
-import { createOrder, getOrderById, setOrderStatus } from "@/lib/services/orderService";
-import { initiatePaymentForOrder } from "@/lib/services/paymentService";
+import { getOrderById, setOrderStatus } from "@/lib/services/orderService";
+import { checkoutForTelegramUser, getPaymentByOrderId } from "@/lib/services/paymentService";
+import { syncQrisgateOrder } from "@/lib/services/qrisgateService";
+import { QrisgateError } from "@/lib/payment/qrisgate";
+import { decodeQrisImage } from "@/lib/telegram/qrImage";
 import type { TelegramUser, Order, Product } from "@/types/database";
 
 const token = process.env.TELEGRAM_BOT_TOKEN || "DUMMY_BOT_TOKEN";
@@ -88,7 +91,7 @@ function buildProductDetailPayload(
   // Set active buy session for chat-based typing
   userBuySession.set(userId, { productId: product.id, timestamp: Date.now() });
 
-  const maxQty = isLicenseKey ? availableStock : 99;
+  const maxQty = Math.min(isLicenseKey ? availableStock : 99, 100);
 
   const text =
     `📦 <b>${product.name}</b>\n\n` +
@@ -226,66 +229,56 @@ bot.callbackQuery("menu_catalog", async (ctx) => {
   });
 });
 
-// Helper: Process checkout and deliver Midtrans QRIS
+const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+// Request QRIS and send the provider PNG directly to the buyer's Telegram chat.
 async function processCheckout(
-  ctx: any,
+  ctx: Context,
   userId: string,
   productId: string,
   quantity: number = 1
 ) {
-  const targetQty = Math.max(1, Math.floor(quantity || 1));
   try {
-    // 1. Create order & atomically reserve stock
-    const order = await createOrder(userId, productId, targetQty);
+    const { order, payment, checkoutUrl, qrImageBase64 } = await checkoutForTelegramUser(userId, productId, quantity, { paymentMethod: "QRIS" });
 
-    // 2. Initiate Dynamic QRIS payment
-    const { qrCodeBuffer, qrisUrl, simulatorUrl } =
-      await initiatePaymentForOrder(order.orderId);
-
-    const payUrl = qrisUrl || simulatorUrl;
-
-    const expiryDate = new Date(order.expiresAt).toLocaleTimeString("id-ID", {
+    const expiryDate = new Date(payment.expiresAt).toLocaleTimeString("id-ID", {
       timeZone: "Asia/Jakarta",
       hour: "2-digit",
       minute: "2-digit",
     });
 
-    const caption = `🧾 <b>ORDER #${order.orderId}</b>\n\n` +
-      `📦 <b>Produk:</b> ${order.productNameSnapshot}\n` +
+    const details = `🧾 <b>ORDER #${order.orderId}</b>\n\n` +
+      `📦 <b>Produk:</b> ${escapeHtml(order.productNameSnapshot)}\n` +
       `🔢 <b>Jumlah:</b> <b>${order.quantity || 1} unit</b>\n` +
-      `💵 <b>Total Pembayaran:</b> <b>Rp${order.amount.toLocaleString("id-ID")}</b>\n` +
+      `💵 <b>Total Pembayaran:</b> <b>Rp${payment.totalAmount}</b>\n` +
+      `Kode unik: Rp${payment.uniqueCode} (sudah termasuk total di atas).\n` +
       `📊 <b>Status:</b> ⏳ Menunggu Pembayaran\n\n` +
-      `⏰ <b>Berlaku Sampai:</b> ${expiryDate} WIB (15 Menit)\n\n` +
-      `🔗 <b>Link QR / Simulator:</b> <a href="${payUrl}">Klik di sini untuk Bayar / Buka QR</a>\n\n` +
-      `<i>Scan kode QRIS di atas menggunakan aplikasi mobile banking atau e-wallet apa saja (GoPay, OVO, Dana, ShopeePay, BCA, Livin, dll).</i>\n\n` +
+      `⏰ <b>Berlaku Sampai:</b> ${expiryDate} WIB\n\n` +
+      `<b>Bayar nominal tepat termasuk kode unik. Jangan dibulatkan.</b>\n\n` +
       `⚡ <i>Produk (${order.quantity || 1} unit) akan langsung dikirim otomatis setelah pembayaran terverifikasi.</i>`;
 
     const keyboard = new InlineKeyboard()
-      .url("📲 Buka QR / Bayar di Simulator", payUrl)
-      .row()
       .text("🔄 Cek Status Pembayaran", `chk_${order.orderId}`)
       .row()
-      .text("❌ Batalkan Pesanan", `cnl_${order.orderId}`);
-
-    let sentMessageId: number | undefined;
-    try {
-      const sentMessage = await ctx.replyWithPhoto(
-        new InputFile(qrCodeBuffer, "qris.png"),
-        {
-          caption,
-          parse_mode: "HTML",
-          reply_markup: keyboard,
-        }
-      );
-      sentMessageId = sentMessage.message_id;
-    } catch (photoErr) {
-      console.warn("[REPLY_PHOTO_FAILED_FALLBACK_TEXT]", photoErr);
-      const sentMessage = await ctx.reply(caption, {
-        parse_mode: "HTML",
-        reply_markup: keyboard,
-      });
-      sentMessageId = sentMessage.message_id;
+      .url("🔗 Halaman Pembayaran", checkoutUrl);
+    const image = decodeQrisImage(qrImageBase64);
+    let sentMessage;
+    if (image) {
+      const caption = details + "\n\n📲 Scan QRIS ini atau gunakan gambar tersimpan di aplikasi pembayaran Anda.";
+      try {
+        sentMessage = await ctx.replyWithPhoto(new InputFile(image, `qris-${order.orderId}.png`), {
+          caption, parse_mode: "HTML", reply_markup: keyboard,
+        });
+      } catch {
+        console.warn("[TELEGRAM_QRIS_PHOTO_FAILED]", order.orderId);
+      }
     }
+    if (!sentMessage) {
+      sentMessage = await ctx.reply(details + `\n\nGambar QRIS belum dapat dikirim. <a href="${escapeHtml(checkoutUrl)}">Buka halaman pembayaran untuk pesanan ini</a>.`, {
+        parse_mode: "HTML", reply_markup: keyboard,
+      });
+    }
+    const sentMessageId = sentMessage.message_id;
 
     if (sentMessageId) {
       await updatePaths({
@@ -297,10 +290,14 @@ async function processCheckout(
     let errorMsg = "❌ Terjadi kendala saat membuat pesanan. Silakan coba lagi nanti.";
 
     if (err instanceof Error) {
-      if (err.message === "STOK_HABIS" || err.message === "STOK_KURANG") {
+      if (err.message === "Produk tidak tersedia") {
+        errorMsg = "❌ Produk tidak ditemukan atau sudah dinonaktifkan. Buka kembali katalog untuk memilih produk yang tersedia.";
+      } else if (err.message === "STOK_HABIS" || err.message === "STOK_KURANG") {
         errorMsg = "❌ Maaf, stok produk tidak mencukupi untuk jumlah yang diminta.";
-      } else if (err.message.includes("Midtrans Charge Error")) {
-        errorMsg = `❌ Kendala Payment Gateway: ${err.message}`;
+      } else if (err instanceof QrisgateError) {
+        errorMsg = `❌ ${err.message}`;
+      } else {
+        errorMsg += " Jika checkout sempat dibuat, buka Pesanan Saya untuk melanjutkan pesanan yang sama.";
       }
     }
 
@@ -316,7 +313,7 @@ bot.callbackQuery("noop", async (ctx) => {
 });
 
 // Callback: Product Detail (prod:<id> or prod_<id>)
-bot.callbackQuery(/^(?:prod:|prod_)(.+?)(?::|_(\d+))?$/, async (ctx) => {
+bot.callbackQuery(/^(?:prod:|prod_)([a-zA-Z0-9_-]+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   const productId = ctx.match[1];
   const userId = String(ctx.from?.id);
@@ -345,11 +342,19 @@ bot.callbackQuery(/^(?:prod:|prod_)(.+?)(?::|_(\d+))?$/, async (ctx) => {
 });
 
 // Callback: Buy / Checkout Product via button (buy:<productId> or buy:<productId>:<qty>)
-bot.callbackQuery(/^(?:buy:|buy_)(.+?)(?::|_(\d+))?$/, async (ctx) => {
-  await ctx.answerCallbackQuery({ text: "Memproses pesanan & QRIS..." });
+bot.callbackQuery([
+  /^buy:([a-zA-Z0-9_-]+)(?::(\d+))?$/,
+  /^buy_([a-zA-Z0-9_-]+?)(?:_(\d+))?$/,
+], async (ctx) => {
+  await ctx.answerCallbackQuery({ text: "Menyiapkan pembayaran..." });
   const productId = ctx.match[1];
   const quantity = ctx.match[2] ? parseInt(ctx.match[2], 10) : 1;
   const userId = String(ctx.from?.id);
+  if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100) {
+    return ctx.reply("Jumlah pembelian harus antara 1 dan 100 unit. Buka kembali katalog untuk memilih jumlah.", {
+      reply_markup: new InlineKeyboard().text("« Kembali ke Katalog", "menu_catalog"),
+    });
+  }
 
   userBuySession.delete(userId);
   await processCheckout(ctx, userId, productId, quantity);
@@ -417,15 +422,24 @@ bot.on("message:text", async (ctx) => {
 bot.callbackQuery(/^chk_(.+)$/, async (ctx) => {
   await ctx.answerCallbackQuery({ text: "Memeriksa status pembayaran..." });
   const orderId = ctx.match[1];
-  const order = await getOrderById(orderId);
+  let order = await getOrderById(orderId);
 
-  if (!order) {
+  if (!order || order.telegramUserId !== String(ctx.from.id)) {
     return ctx.reply("⚠️ Pesanan tidak ditemukan.");
   }
+  const payment = await getPaymentByOrderId(orderId);
+  if (order.status === "PAYMENT_PENDING" && payment?.provider === "QRISGATE") {
+    try {
+      await syncQrisgateOrder(orderId);
+      order = (await getOrderById(orderId)) || order;
+    } catch {
+      await ctx.reply("Status gateway belum dapat diperbarui. Status terakhir dari database ditampilkan di bawah; coba lagi sebentar.");
+    }
+  }
 
-  if (order.status === "COMPLETED" || order.status === "PAID") {
+  if (["COMPLETED", "PAID", "FULFILLING"].includes(order.status)) {
     await ctx.reply(
-      `✅ <b>Pesanan #${order.orderId} Sudah Berhasil!</b>\n\nProduk telah dikirimkan ke chat ini. Cek riwayat di menu Pesanan Saya.`,
+      `✅ <b>Pembayaran #${order.orderId} Diterima!</b>\n\n${order.status === "COMPLETED" ? "Produk telah dikirimkan ke chat ini." : "Produk sedang disiapkan untuk dikirim ke chat ini."}`,
       {
         parse_mode: "HTML",
         reply_markup: new InlineKeyboard().text("📦 Pesanan Saya", "menu_my_orders"),
@@ -439,15 +453,16 @@ bot.callbackQuery(/^chk_(.+)$/, async (ctx) => {
         reply_markup: new InlineKeyboard().text("🛍 Belanja Lagi", "menu_catalog"),
       }
     );
+  } else if (order.status === "MANUAL_REVIEW") {
+    await ctx.reply(`Pesanan #${orderId} sedang ditinjau admin. Hubungi ${process.env.SUPPORT_USERNAME || "@admin_toko"} dan sebutkan ID pesanan ini.`);
   } else {
+    const keyboard = new InlineKeyboard().text("🔄 Cek Lagi", `chk_${order.orderId}`);
+    if (payment?.checkoutUrl && payment.expiresAt > Date.now()) keyboard.row().url("🔗 Halaman Pembayaran", payment.checkoutUrl);
     await ctx.reply(
-      `⏳ <b>Pesanan #${order.orderId}</b>\n\nStatus saat ini: <b>MENUNGGU PEMBAYARAN</b>\nTotal: Rp${order.amount.toLocaleString("id-ID")}\n\nSilakan selesaikan pembayaran QRIS Anda.`,
+      `⏳ <b>Pesanan #${order.orderId}</b>\n\nStatus database: <b>MENUNGGU KONFIRMASI PEMBAYARAN</b>\nTotal tepat: Rp${payment?.totalAmount ?? order.amount}\n\n${Date.now() >= order.expiresAt ? "Batas pembayaran telah lewat. Jangan gunakan instruksi pembayaran lama; hubungi admin jika sudah membayar." : payment?.paymentMethod === "QRIS" ? "Gunakan QRIS yang sudah dikirim di chat ini. Bayar nominal tepat termasuk kode unik." : "Bayar nominal tepat termasuk kode unik di halaman QRISGate."}`,
       {
         parse_mode: "HTML",
-        reply_markup: new InlineKeyboard()
-          .text("🔄 Cek Lagi", `chk_${order.orderId}`)
-          .row()
-          .text("❌ Batalkan", `cnl_${order.orderId}`),
+        reply_markup: keyboard,
       }
     );
   }
@@ -459,8 +474,11 @@ bot.callbackQuery(/^cnl_(.+)$/, async (ctx) => {
   const orderId = ctx.match[1];
   const order = await getOrderById(orderId);
 
-  if (!order || order.status !== "PAYMENT_PENDING") {
+  if (!order || order.telegramUserId !== String(ctx.from.id) || order.status !== "PAYMENT_PENDING") {
     return ctx.reply("⚠️ Pesanan tidak dapat dibatalkan.");
+  }
+  if ((await getPaymentByOrderId(orderId))?.provider === "QRISGATE") {
+    return ctx.reply("Tautan QRISGate masih aktif. Tunggu kedaluwarsa agar pembayaran yang masuk tidak kehilangan pesanan terkait.");
   }
 
   await setOrderStatus(orderId, "CANCELLED");

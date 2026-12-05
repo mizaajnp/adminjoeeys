@@ -28,7 +28,7 @@ export default function AdminLogoutButton() {
     <button
       onClick={handleLogout}
       disabled={loading}
-      className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300 hover:text-white transition disabled:opacity-50"
+      className="px-3 py-1.5 rounded-lg bg-[#fff0f3] hover:bg-[#f8e3ea] text-xs font-medium text-[#b83d64] hover:text-[#392c35] transition disabled:opacity-50"
     >
       {loading ? "..." : "Keluar"}
     </button>

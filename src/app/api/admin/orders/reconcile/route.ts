@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getVerifiedAdmin } from "@/lib/auth";
-import { reconcilePendingOrders } from "@/lib/services/reconciliationService";
+import { runPaymentWorkerTick } from "@/lib/services/reconciliationService";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +11,7 @@ export async function POST() {
   }
 
   try {
-    const result = await reconcilePendingOrders();
+    const result = await runPaymentWorkerTick();
     return NextResponse.json({
       success: true,
       message: `Pemeriksaan selesai. ${result.expiredCount} pesanan expired (stok dikembalikan), ${result.settledCount} pesanan terbayar diproses.`,

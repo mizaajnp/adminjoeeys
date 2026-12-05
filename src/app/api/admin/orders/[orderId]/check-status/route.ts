@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getVerifiedAdmin } from "@/lib/auth";
-import { getOrderById, setOrderStatus } from "@/lib/services/orderService";
-import { defaultPaymentProvider } from "@/lib/payment/midtrans";
-import { executeFulfillment } from "@/lib/services/fulfillmentService";
-import { updatePaths, logAudit } from "@/lib/firebase/rtdb";
+import { getOrderById } from "@/lib/services/orderService";
+import { logAudit } from "@/lib/firebase/rtdb";
+import { getPaymentByOrderId } from "@/lib/services/paymentService";
+import { syncQrisgateOrder } from "@/lib/services/qrisgateService";
 
 export const dynamic = "force-dynamic";
 
@@ -28,42 +28,11 @@ export async function POST(_request: NextRequest, { params }: RouteParams) {
       );
     }
 
-    const providerStatus = await defaultPaymentProvider.getPaymentStatus(
-      params.orderId
-    );
-
-    const now = Date.now();
-
-    // If provider says SETTLEMENT and order is not yet paid
-    if (
-      providerStatus.status === "SETTLEMENT" &&
-      (order.status === "PAYMENT_PENDING" || order.status === "MANUAL_REVIEW")
-    ) {
-      await setOrderStatus(order.orderId, "PAID", { paidAt: now });
-      if (order.paymentId) {
-        await updatePaths({
-          [`payments/${order.paymentId}/status`]: "SETTLEMENT",
-          [`payments/${order.paymentId}/updatedAt`]: now,
-        });
-      }
-
-      await executeFulfillment(order.orderId);
-    } else if (
-      (providerStatus.status === "EXPIRED" ||
-        providerStatus.status === "CANCELLED") &&
-      order.status === "PAYMENT_PENDING"
-    ) {
-      const targetStatus =
-        providerStatus.status === "EXPIRED" ? "PAYMENT_EXPIRED" : "CANCELLED";
-      await setOrderStatus(order.orderId, targetStatus);
-      if (order.paymentId) {
-        await updatePaths({
-          [`payments/${order.paymentId}/status`]: providerStatus.status,
-          [`payments/${order.paymentId}/updatedAt`]: now,
-        });
-      }
+    const payment = await getPaymentByOrderId(params.orderId);
+    if (!payment || payment.provider !== "QRISGATE") {
+      return NextResponse.json({ error: "Pembayaran QRISGate tidak ditemukan" }, { status: 404 });
     }
-
+    const providerStatus = await syncQrisgateOrder(params.orderId);
     await logAudit(
       "ADMIN_CHECK_PAYMENT_STATUS",
       `admin:${admin.email}`,
@@ -81,7 +50,7 @@ export async function POST(_request: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
     return NextResponse.json(
-      { error: "Gagal memeriksa status ke Midtrans" },
+      { error: "Gagal memeriksa status pembayaran" },
       { status: 500 }
     );
   }

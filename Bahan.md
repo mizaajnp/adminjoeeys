@@ -33,17 +33,15 @@ Buka [Firebase Console](https://console.firebase.google.com/):
 
 ---
 
-## 3. 💳 Midtrans (Payment Gateway — QRIS Dinamis)
-Buka [Midtrans](https://midtrans.com/):
+## 3. 💳 QRISGate (QRIS dan Transfer Bank)
+Buka [QRISGate](https://qrisgate.web.id/):
 
-- [ ] **Daftar Akun Merchant Midtrans**.
-- [ ] **Ambil Kredensial Sandbox (Untuk Tahap Pengujian/Dev)**:
-  - Masuk ke dashboard Sandbox Midtrans $\rightarrow$ Menu *Settings* $\rightarrow$ *Access Keys*.
-  - Catat **Sandbox Server Key** (contoh: `SB-Mid-server-xxxx`).
-  - Catat **Sandbox Client Key** (contoh: `SB-Mid-client-xxxx`).
-- [ ] *(Opsional untuk nanti saat Go-Live Production)*:
-  - Lengkapi verifikasi data usaha/KTP untuk mengaktifkan QRIS Production.
-  - Ambil **Production Server Key**.
+- [ ] Siapkan akun merchant, QRIS/rekening, dan listener mutasi.
+- [ ] Simpan API key dan webhook secret dari dashboard sebagai environment server.
+- [ ] Atur webhook ke `https://<domain>/api/webhooks/qrisgate`.
+- [ ] Siapkan saldo kredit merchant atau langganan aktif.
+- [ ] Jalankan `npm run payments:worker` pada host yang terus hidup.
+- [ ] Ikuti [panduan QRISGate](docs/QRISGATE.md) untuk konfigurasi dan pengujian.
 
 ---
 
@@ -114,7 +112,7 @@ const analytics = getAnalytics(app);
 TELEGRAM_BOT_TOKEN=YOUR_BOT_TOKEN
 TELEGRAM_WEBHOOK_SECRET=YOUR_WEBHOOK_SECRET
 
-# --- MIDTRANS PAYMENT ---
-MIDTRANS_SERVER_KEY=YOUR_SERVER_KEY
-MIDTRANS_CLIENT_KEY=YOUR_CLIENT_KEY
-MIDTRANS_IS_PRODUCTION=false
+# --- QRISGATE PAYMENT (SERVER ONLY) ---
+QRISGATE_BASE_URL=https://qrisgate.web.id
+QRISGATE_API_KEY=
+QRISGATE_WEBHOOK_SECRET=

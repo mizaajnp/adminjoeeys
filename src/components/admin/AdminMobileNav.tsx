@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import AdminLogoutButton from "./LogoutButton";
 
@@ -26,19 +27,18 @@ export default function AdminMobileNav({ storeName, adminEmail }: AdminMobileNav
   if (pathname === "/admin/login") return null;
 
   return (
-    <header className="md:hidden border-b border-[#222226] bg-[#0d0d10]/90 backdrop-blur sticky top-0 z-40 px-4 py-3">
+    <header className="md:hidden border-b border-[#efdde2] bg-white/95 backdrop-blur sticky top-0 z-40 px-4 py-3">
       <div className="flex items-center justify-between">
-        <Link href="/admin" className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded bg-white flex items-center justify-center text-zinc-950 font-bold text-sm">
-            ⚡
-          </div>
-          <span className="font-bold text-sm text-zinc-100">{storeName}</span>
+        <Link href="/admin" className="relative block w-40 h-12" aria-label={`${storeName} — dashboard`}>
+          <Image src="/brand/logo-horizontal.webp" alt={storeName} fill sizes="160px" className="object-contain object-left" priority />
         </Link>
 
         <button
           onClick={() => setIsOpen(!isOpen)}
-          className="p-2 rounded-lg text-zinc-400 hover:text-white bg-[#18181b] border border-zinc-800"
-          aria-label="Toggle Menu"
+          className="p-2 rounded-lg text-[#806b76] hover:text-[#392c35] bg-[#fff0f3] border border-[#efdde2]"
+          aria-label={isOpen ? "Tutup menu admin" : "Buka menu admin"}
+          aria-expanded={isOpen}
+          aria-controls="admin-mobile-menu"
         >
           {isOpen ? (
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -53,7 +53,7 @@ export default function AdminMobileNav({ storeName, adminEmail }: AdminMobileNav
       </div>
 
       {isOpen && (
-        <div className="mt-3 pt-3 border-t border-zinc-800 space-y-1">
+        <nav id="admin-mobile-menu" className="mt-3 pt-3 border-t border-[#efdde2] space-y-1" aria-label="Menu admin">
           {NAV_ITEMS.map((item) => {
             const isActive =
               item.href === "/admin"
@@ -64,24 +64,25 @@ export default function AdminMobileNav({ storeName, adminEmail }: AdminMobileNav
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={isActive ? "page" : undefined}
                 onClick={() => setIsOpen(false)}
                 className={`block px-3 py-2 rounded-md text-sm font-medium ${
                   isActive
-                    ? "bg-zinc-100 text-zinc-950 font-semibold"
-                    : "text-zinc-400 hover:text-white hover:bg-zinc-900"
+                    ? "bg-[#b83d64] text-white font-semibold"
+                    : "text-[#806b76] hover:text-[#392c35] hover:bg-[#fff0f3]"
                 }`}
               >
                 {item.label}
               </Link>
             );
           })}
-          <div className="pt-2 mt-2 border-t border-zinc-800 flex items-center justify-between">
-            <span className="text-xs text-zinc-400 truncate max-w-[200px]">
+          <div className="pt-2 mt-2 border-t border-[#efdde2] flex items-center justify-between">
+            <span className="text-xs text-[#806b76] truncate max-w-[200px]">
               {adminEmail || "Admin"}
             </span>
             <AdminLogoutButton />
           </div>
-        </div>
+        </nav>
       )}
     </header>
   );

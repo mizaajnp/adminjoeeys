@@ -1,6 +1,9 @@
 # 📖 Telegram AutoStore Operational Runbook & Production Guide
 
-Buku panduan operasional toko, penanganan kendala, dan prosedur darurat untuk sistem **Telegram AutoStore (Next.js + Firebase RTDB + Midtrans QRIS Dinamis + grammY)**.
+> Pembayaran menggunakan QRISGate dan worker terpisah dengan polling 3 detik.
+> Ikuti [panduan QRISGate](QRISGATE.md) untuk konfigurasi dan pengujian end-to-end.
+
+Buku panduan operasional toko, penanganan kendala, dan prosedur darurat untuk sistem **Telegram AutoStore (Next.js + Firebase RTDB + QRISGate + grammY)**.
 
 ---
 
@@ -10,15 +13,17 @@ Buku panduan operasional toko, penanganan kendala, dan prosedur darurat untuk si
 [Buyer di Telegram] ──(Katalog / Beli)──> [Telegram Bot API] ──(Webhook)──> [Next.js Serverless (/api/telegram/webhook)]
                                                                                │
                                                                                ├── (1. Kunci Stok via RTDB Transaction)
-                                                                               ├── (2. Generate QRIS via Midtrans Core API)
-                                                                               └── (3. Kirim Gambar QRIS ke Chat Buyer)
+                                                                               ├── (2. Buat transaksi QRISGate)
+                                                                               └── (3. Kirim foto QRIS + nominal tepat ke Telegram)
                                                                                             │
-[Midtrans Payment Provider] ──(Webhook Settlement)──> [Next.js /api/webhooks/midtrans] ──────┘
+[QRISGate] ──(Webhook payment.paid)──> [Next.js /api/webhooks/qrisgate] ────────────────────┘
                                                              │
                                                              ├── (1. Verifikasi Signature & Idempotency)
-                                                             ├── (2. Tandai Order PAID)
-                                                             ├── (3. Ubah Status Stok Jadi SOLD)
-                                                             └── (4. Kirim Akun/Lisensi Otomatis ke Telegram Buyer)
+                                                             └── (2. Simpan inbox, balas cepat HTTP 200)
+
+[Payment worker] ──(Inbox + polling status 3 detik)──> [Order PAID + job fulfillment]
+                                                             ├── (1. Ubah status stok jadi SOLD)
+                                                             └── (2. Kirim konfirmasi dan produk ke Telegram)
 ```
 
 ---
@@ -57,16 +62,16 @@ Owner tidak perlu membuka Firebase Console untuk mengelola toko. Seluruh operasi
 ### 3.1 Pembeli mengaku sudah bayar, tetapi produk belum terkirim
 1. Buka menu **Daftar Pesanan** (`/admin/orders`).
 2. Cari pesanan berdasarkan **Order ID** pembeli.
-3. Buka **Detail** $\rightarrow$ Klik tombol **🔄 Cek Status Midtrans (Sync)**.
-4. Jika Midtrans mengonfirmasi status `SETTLEMENT`:
-   - Sistem akan otomatis mengubah order menjadi `PAID` dan langsung mengirim produk ke chat Telegram pembeli.
+3. Buka **Detail** $\rightarrow$ Klik tombol **🔄 Cek Status Gateway (Sync)**.
+4. Jika QRISGate mengonfirmasi status `PAID` dengan identitas dan nominal yang cocok:
+   - Sistem menyimpan order `PAID` dan job pengiriman produk. Pastikan payment worker aktif untuk mengirim produk ke Telegram.
 5. Jika status fulfillment `FAILED` (misal bot sempat diblokir oleh user):
    - Klik tombol **⚡ Retry Pengiriman Produk**.
    - Jika masih gagal, salin payload dari detail order dan kirimkan manual ke pembeli.
 
 ### 3.2 Stok status `RESERVED` terlalu lama
-- Sistem memiliki endpoint rekonsiliasi otomatis (`/api/internal/reconcile`) yang dipanggil secara berkala via Vercel Cron.
-- Pesanan yang melewati batas waktu 15 menit dan belum dibayar akan otomatis diubah statusnya menjadi `PAYMENT_EXPIRED`, dan stok `RESERVED` otomatis dikembalikan ke `AVAILABLE`.
+- Jalankan `npm run payments:worker` pada host yang terus hidup untuk inbox, polling 3 detik, dan pengiriman produk. Endpoint `/api/internal/reconcile` dengan `CRON_SECRET` menyediakan satu tick cadangan; cron per menit tidak menggantikan worker 3 detik.
+- Ketika QRISGate mengonfirmasi `EXPIRED`, order menjadi `PAYMENT_EXPIRED` dan stok `RESERVED` dikembalikan ke `AVAILABLE`. Gangguan API tidak dianggap pembayaran gagal.
 
 ### 3.3 Laporan pembeli menerima duplikat produk
 - Sistem menggunakan proteksi atomic transaction (`runTransaction`) dan payload hash (SHA-256) sehingga secara sistem satu baris stok **hanya dapat dikirimkan ke 1 pembeli**.
@@ -83,11 +88,10 @@ Owner tidak perlu membuka Firebase Console untuk mengelola toko. Seluruh operasi
 4. Redeploy aplikasi di Vercel.
 5. Daftarkan webhook baru via URL: `https://api.telegram.org/bot<TOKEN_BARU>/setWebhook?url=https://domain-anda.vercel.app/api/telegram/webhook&secret_token=<TELEGRAM_WEBHOOK_SECRET>`.
 
-### 4.2 Server Key Midtrans Bocor
-1. Masuk ke Dashboard Midtrans $\rightarrow$ *Settings* $\rightarrow$ *Access Keys*.
-2. Lakukan pergantian/regenerasi Server Key.
-3. Update `MIDTRANS_SERVER_KEY` di Vercel.
-4. Redeploy aplikasi.
+### 4.2 Kredensial QRISGate Bocor
+1. Rotasi kredensial gateway pada akun merchant.
+2. Update `QRISGATE_API_KEY` dan/atau `QRISGATE_WEBHOOK_SECRET` pada server dan payment worker.
+3. Redeploy aplikasi dan restart worker dengan environment terbaru.
 
 ### 4.3 Firebase Service Account Bocor
 1. Buka Firebase Console $\rightarrow$ *Project Settings* $\rightarrow$ *Service accounts*.
@@ -100,8 +104,10 @@ Owner tidak perlu membuka Firebase Console untuk mengelola toko. Seluruh operasi
 ## 5. Checklist Go-Live Production
 - [ ] Environment variables lengkap di Vercel Settings.
 - [ ] Database Security Rules di Firebase Realtime Database disetel ke `".read": false, ".write": false`.
-- [ ] Midtrans Production Server Key terpasang (`MIDTRANS_IS_PRODUCTION=true`).
-- [ ] Midtrans Notification URL disetel ke `https://domain-anda.vercel.app/api/webhooks/midtrans`.
+- [ ] `QRISGATE_BASE_URL`, `QRISGATE_API_KEY`, dan `QRISGATE_WEBHOOK_SECRET` terpasang di server.
+- [ ] Webhook QRISGate disetel ke `https://domain-anda.vercel.app/api/webhooks/qrisgate`.
+- [ ] Saldo kredit merchant atau langganan QRISGate aktif.
+- [ ] Payment worker terus berjalan dengan environment yang sama.
 - [ ] Telegram Webhook disetel ke `https://domain-anda.vercel.app/api/telegram/webhook` dengan `secret_token`.
 - [ ] Akun owner terdaftar di `/admins/{uid}`.
 - [ ] Minimal 1 produk aktif dengan stok tersedia di Web Admin.

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { reconcilePendingOrders } from "@/lib/services/reconciliationService";
+import { runPaymentWorkerTick } from "@/lib/services/reconciliationService";
 
 export const dynamic = "force-dynamic";
 
@@ -12,12 +12,12 @@ export async function POST(request: NextRequest) {
   const providedSecret =
     cronHeader || (authHeader ? authHeader.replace("Bearer ", "").trim() : "");
 
-  if (expectedSecret && providedSecret !== expectedSecret) {
+  if (!expectedSecret || providedSecret !== expectedSecret) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   try {
-    const result = await reconcilePendingOrders();
+    const result = await runPaymentWorkerTick();
     return NextResponse.json({
       success: true,
       ...result,

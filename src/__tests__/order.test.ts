@@ -6,11 +6,11 @@ import {
 } from "@/lib/state/orderStateMachine";
 
 describe("Order Service & State Machine", () => {
-  it("generates correctly formatted Order ID (TG-YYYYMMDD-XXXXXX)", () => {
+  it("generates an external Order ID with a 128-bit random suffix", () => {
     const fixedDate = new Date(2026, 7, 24); // Aug 24, 2026
     const orderId = generateOrderId(fixedDate);
 
-    expect(orderId).toMatch(/^TG-20260824-[A-Z0-9]{6}$/);
+    expect(orderId).toMatch(/^TG-20260824-[A-F0-9]{32}$/);
   });
 
   it("validates allowed order status transitions correctly", () => {

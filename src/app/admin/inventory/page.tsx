@@ -66,7 +66,11 @@ export default function AdminInventoryPage() {
         );
         setProducts(licenseProducts);
         if (licenseProducts.length > 0) {
-          setSelectedProductId(licenseProducts[0].id);
+          const requestedId = new URLSearchParams(window.location.search).get("productId");
+          const matched = requestedId
+            ? licenseProducts.find((p: ProductWithStats) => p.id === requestedId)
+            : null;
+          setSelectedProductId((current) => current || matched?.id || licenseProducts[0].id);
         }
       }
     } catch (err) {
@@ -295,19 +299,20 @@ export default function AdminInventoryPage() {
       {/* Header & Product Selector */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-zinc-100 tracking-tight">
+          <h1 className="text-2xl font-bold text-[#392c35] tracking-tight">
             Manajemen Stok &amp; Inventory
           </h1>
-          <p className="text-xs text-zinc-400 mt-1">
+          <p className="text-xs text-[#806b76] mt-1">
             Kelola stok akun / lisensi digital, hapus stok, dan deteksi duplikasi hash SHA-256
           </p>
         </div>
 
         {/* Product Selector */}
         {products.length > 0 && (
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-zinc-400 font-medium">Produk:</span>
+          <div className="flex min-w-0 w-full sm:w-64 shrink-0 items-center gap-2">
+            <label htmlFor="inventory-product" className="text-xs text-[#806b76] font-medium">Produk:</label>
             <select
+              id="inventory-product"
               value={selectedProductId}
               onChange={(e) => {
                 setSelectedProductId(e.target.value);
@@ -315,7 +320,7 @@ export default function AdminInventoryPage() {
                 setImportMessage(null);
                 setActionMessage(null);
               }}
-              className="px-3.5 py-2 rounded-lg bg-[#121215] border border-[#27272a] text-zinc-100 text-xs font-semibold focus:outline-none focus:border-zinc-400"
+              className="min-w-0 flex-1 px-3.5 py-2 rounded-lg bg-white border border-[#efdde2] text-[#392c35] text-xs font-semibold focus:outline-none focus:border-[#b83d64]"
             >
               {products.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -328,35 +333,35 @@ export default function AdminInventoryPage() {
       </div>
 
       {actionMessage && (
-        <div className="p-3 rounded-xl bg-[#121215] border border-zinc-700 text-zinc-200 text-xs flex items-center justify-between">
+        <div className="p-3 rounded-xl bg-white border border-[#efdde2] text-[#53414d] text-xs flex items-center justify-between">
           <span>{actionMessage}</span>
-          <button onClick={() => setActionMessage(null)} className="text-zinc-500 hover:text-white">✕</button>
+          <button onClick={() => setActionMessage(null)} className="text-[#806b76] hover:text-[#392c35]">✕</button>
         </div>
       )}
 
       {loading ? (
-        <div className="p-16 text-center text-xs text-zinc-500">Memuat stok...</div>
+        <div className="p-16 text-center text-xs text-[#806b76]">Memuat stok...</div>
       ) : products.length === 0 ? (
-        <div className="p-12 text-center rounded-xl bg-[#121215] border border-[#27272a] space-y-3">
+        <div className="p-12 text-center rounded-xl bg-white border border-[#efdde2] space-y-3">
           <div className="text-3xl">📦</div>
-          <div className="text-sm font-semibold text-zinc-200">
+          <div className="text-sm font-semibold text-[#53414d]">
             Belum Ada Produk Bertipe LICENSE_KEY
           </div>
-          <p className="text-xs text-zinc-400 max-w-md mx-auto">
+          <p className="text-xs text-[#806b76] max-w-md mx-auto">
             Halaman inventory digunakan khusus untuk produk bertipe LICENSE_KEY (akun/lisensi unik).
             Silakan tambahkan produk tipe LICENSE_KEY pada menu Katalog Produk terlebih dahulu.
           </p>
         </div>
       ) : (
         <div className="space-y-6">
-          {/* Navigation Tabs (Stitch Style) */}
-          <div className="flex items-center gap-2 p-1.5 rounded-xl bg-[#121215] border border-[#27272a] w-fit">
+          {/* Navigation Tabs  */}
+          <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-xl bg-white border border-[#efdde2] w-full sm:w-fit max-w-full">
             <button
               onClick={() => setActiveTab("list")}
               className={`px-4 py-2 rounded-lg text-xs font-medium transition ${
                 activeTab === "list"
-                  ? "bg-zinc-100 text-zinc-950 font-semibold shadow-sm"
-                  : "text-zinc-400 hover:text-zinc-200"
+                  ? "bg-[#b83d64] text-white font-semibold shadow-sm"
+                  : "text-[#806b76] hover:text-[#53414d]"
               }`}
             >
               Daftar Stok ({items.length})
@@ -365,8 +370,8 @@ export default function AdminInventoryPage() {
               onClick={() => setActiveTab("paste")}
               className={`px-4 py-2 rounded-lg text-xs font-medium transition ${
                 activeTab === "paste"
-                  ? "bg-zinc-100 text-zinc-950 font-semibold shadow-sm"
-                  : "text-zinc-400 hover:text-zinc-200"
+                  ? "bg-[#b83d64] text-white font-semibold shadow-sm"
+                  : "text-[#806b76] hover:text-[#53414d]"
               }`}
             >
               + Bulk Paste Stok
@@ -375,8 +380,8 @@ export default function AdminInventoryPage() {
               onClick={() => setActiveTab("upload")}
               className={`px-4 py-2 rounded-lg text-xs font-medium transition ${
                 activeTab === "upload"
-                  ? "bg-zinc-100 text-zinc-950 font-semibold shadow-sm"
-                  : "text-zinc-400 hover:text-zinc-200"
+                  ? "bg-[#b83d64] text-white font-semibold shadow-sm"
+                  : "text-[#806b76] hover:text-[#53414d]"
               }`}
             >
               📁 Upload File (.txt / .csv)
@@ -387,14 +392,14 @@ export default function AdminInventoryPage() {
           {activeTab === "list" && (
             <div className="space-y-4">
               {/* Filter & Search Bar */}
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3 rounded-xl bg-[#121215] border border-[#27272a]">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3 rounded-xl bg-white border border-[#efdde2]">
                 <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] text-zinc-400">Status:</span>
+                    <span className="text-[11px] text-[#806b76]">Status:</span>
                     <select
                       value={statusFilter}
                       onChange={(e) => setStatusFilter(e.target.value)}
-                      className="px-3 py-1.5 rounded-lg bg-[#0a0a0c] border border-[#27272a] text-xs text-zinc-200 focus:outline-none focus:border-zinc-400"
+                      className="px-3 py-1.5 rounded-lg bg-[#fffaf7] border border-[#efdde2] text-xs text-[#53414d] focus:outline-none focus:border-[#b83d64]"
                     >
                       <option value="ALL">Semua Status ({items.length})</option>
                       <option value="AVAILABLE">AVAILABLE (Tersedia)</option>
@@ -407,7 +412,7 @@ export default function AdminInventoryPage() {
                   {selectedStockIds.length > 0 && (
                     <button
                       onClick={handleBulkDelete}
-                      className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1.5"
+                      className="px-3 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1.5"
                     >
                       <span>🗑 Hapus Terpilih ({selectedStockIds.length})</span>
                     </button>
@@ -420,19 +425,19 @@ export default function AdminInventoryPage() {
                     placeholder="Cari payload / order ID..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full px-3 py-1.5 rounded-lg bg-[#0a0a0c] border border-[#27272a] text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-zinc-400"
+                    className="w-full px-3 py-1.5 rounded-lg bg-[#fffaf7] border border-[#efdde2] text-xs text-[#53414d] placeholder-[#806b76] focus:outline-none focus:border-[#b83d64]"
                   />
                 </div>
               </div>
 
               {filteredItems.length === 0 ? (
-                <div className="p-12 text-center rounded-xl bg-[#121215] border border-[#27272a] text-zinc-400 text-xs">
+                <div className="p-12 text-center rounded-xl bg-white border border-[#efdde2] text-[#806b76] text-xs">
                   Tidak ada data stok untuk filter ini.
                 </div>
               ) : (
-                <div className="overflow-x-auto rounded-xl border border-[#27272a] bg-[#121215] shadow-sm">
-                  <table className="w-full text-left text-xs text-zinc-300">
-                    <thead className="bg-[#0e0e11] text-[11px] uppercase tracking-wider text-zinc-400 font-semibold border-b border-[#27272a]">
+                <div className="overflow-x-auto rounded-xl border border-[#efdde2] bg-white shadow-sm">
+                  <table className="w-full text-left text-xs text-[#66515e]">
+                    <thead className="bg-[#fff6f7] text-[11px] uppercase tracking-wider text-[#806b76] font-semibold border-b border-[#efdde2]">
                       <tr>
                         <th className="px-4 py-3.5 w-10">
                           <input
@@ -447,7 +452,7 @@ export default function AdminInventoryPage() {
                                     i.status === "DISABLED"
                                 ).length
                             }
-                            className="rounded border-[#27272a] bg-[#09090b] text-blue-500"
+                            className="rounded border-[#efdde2] bg-[#fffaf7] text-[#b83d64]"
                           />
                         </th>
                         <th className="px-5 py-3.5">Isi Akun / Payload Lisensi</th>
@@ -457,7 +462,7 @@ export default function AdminInventoryPage() {
                         <th className="px-5 py-3.5 text-right">Aksi</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#222226] font-mono text-xs">
+                    <tbody className="divide-y divide-[#efdde2] font-mono text-xs">
                       {filteredItems.map((item) => {
                         const isRevealed = !!revealedPayloads[item.id];
                         const displayPayload = isRevealed
@@ -468,52 +473,52 @@ export default function AdminInventoryPage() {
                         const isChecked = selectedStockIds.includes(item.id);
 
                         let statusBadge = (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-700/20 text-zinc-400 border border-zinc-700/30">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#fff0f3] text-[#806b76] border border-[#efdde2]">
                             {item.status}
                           </span>
                         );
 
                         if (item.status === "AVAILABLE") {
                           statusBadge = (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                               AVAILABLE
                             </span>
                           );
                         } else if (item.status === "RESERVED") {
                           statusBadge = (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
                               RESERVED
                             </span>
                           );
                         } else if (item.status === "SOLD") {
                           statusBadge = (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#fff0f3] text-[#b83d64] border border-[#efdde2]">
                               SOLD
                             </span>
                           );
                         }
 
                         return (
-                          <tr key={item.id} className="hover:bg-[#18181b]/50 transition">
+                          <tr key={item.id} className="hover:bg-[#fff0f3]/60 transition">
                             <td className="px-4 py-4">
                               {isDeletable && (
                                 <input
                                   type="checkbox"
                                   checked={isChecked}
                                   onChange={() => handleSelectRow(item.id)}
-                                  className="rounded border-[#27272a] bg-[#09090b] text-blue-500"
+                                  className="rounded border-[#efdde2] bg-[#fffaf7] text-[#b83d64]"
                                 />
                               )}
                             </td>
-                            <td className="px-5 py-4 font-medium text-zinc-200">
+                            <td className="px-5 py-4 font-medium text-[#53414d]">
                               <div className="flex items-center gap-3">
-                                <span className={isRevealed ? "text-amber-300 select-all font-semibold" : ""}>
+                                <span className={isRevealed ? "text-amber-800 select-all font-semibold" : ""}>
                                   {displayPayload}
                                 </span>
                                 <button
                                   onClick={() => handleReveal(item.id)}
                                   disabled={revealingId === item.id}
-                                  className="px-2 py-0.5 rounded bg-[#1a1a1e] hover:bg-zinc-700 text-[10px] text-zinc-300 font-sans border border-[#2e2e33] transition"
+                                  className="px-2 py-0.5 rounded bg-[#fff0f3] hover:bg-[#f1dbe2] text-[10px] text-[#66515e] font-sans border border-[#efdde2] transition"
                                 >
                                   {revealingId === item.id
                                     ? "..."
@@ -524,10 +529,10 @@ export default function AdminInventoryPage() {
                               </div>
                             </td>
                             <td className="px-5 py-4 font-sans">{statusBadge}</td>
-                            <td className="px-5 py-4 font-mono text-zinc-400">
+                            <td className="px-5 py-4 font-mono text-[#806b76]">
                               {item.orderId ? `#${item.orderId}` : "-"}
                             </td>
-                            <td className="px-5 py-4 font-sans text-zinc-400 text-[11px]">
+                            <td className="px-5 py-4 font-sans text-[#806b76] text-[11px]">
                               {new Date(item.createdAt).toLocaleString("id-ID")}
                             </td>
                             <td className="px-5 py-4 text-right font-sans space-x-2">
@@ -537,8 +542,8 @@ export default function AdminInventoryPage() {
                                     onClick={() => handleToggleStatus(item.id, item.status)}
                                     className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition border ${
                                       item.status === "AVAILABLE"
-                                        ? "bg-[#1a1a1e] hover:bg-zinc-800 text-zinc-300 border-[#27272a]"
-                                        : "bg-emerald-600 hover:bg-emerald-500 text-white border-transparent"
+                                        ? "bg-[#fff0f3] hover:bg-[#fff0f3] text-[#66515e] border-[#efdde2]"
+                                        : "bg-emerald-700 hover:bg-emerald-800 text-white border-transparent"
                                     }`}
                                   >
                                     {item.status === "AVAILABLE" ? "Nonaktifkan" : "Aktifkan"}
@@ -546,7 +551,7 @@ export default function AdminInventoryPage() {
 
                                   <button
                                     onClick={() => handleDeleteStock(item.id)}
-                                    className="px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-[11px] font-medium border border-rose-500/20 transition"
+                                    className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-medium border border-rose-200 transition"
                                     title="Hapus Stok"
                                   >
                                     🗑 Hapus
@@ -564,21 +569,21 @@ export default function AdminInventoryPage() {
             </div>
           )}
 
-          {/* TAB 2: BULK PASTE (Stitch Style) */}
+          {/* TAB 2: BULK PASTE  */}
           {activeTab === "paste" && (
-            <div className="p-6 rounded-2xl bg-[#121215] border border-[#27272a] space-y-6">
+            <div className="p-6 rounded-2xl bg-white border border-[#efdde2] space-y-6">
               <div>
-                <h3 className="text-base font-bold text-zinc-100">
+                <h3 className="text-base font-bold text-[#392c35]">
                   Bulk Paste Stok untuk {selectedProduct?.name}
                 </h3>
-                <p className="text-xs text-zinc-400 mt-1">
+                <p className="text-xs text-[#806b76] mt-1">
                   Tempelkan daftar akun/lisensi di bawah ini (1 baris = 1 stok akun/kunci lisensi).
                   Sistem otomatis mendeteksi dan mengabaikan duplikasi menggunakan enkripsi hash SHA-256.
                 </p>
               </div>
 
               {importMessage && (
-                <div className="p-3.5 rounded-xl bg-[#0a0a0c] border border-[#27272a] text-xs font-medium">
+                <div className="p-3.5 rounded-xl bg-[#fffaf7] border border-[#efdde2] text-xs font-medium">
                   {importMessage}
                 </div>
               )}
@@ -589,7 +594,7 @@ export default function AdminInventoryPage() {
                   value={rawText}
                   onChange={(e) => setRawText(e.target.value)}
                   placeholder="user1@gmail.com|pass1&#10;user2@gmail.com|pass2&#10;user3@gmail.com|pass3"
-                  className="w-full p-4 rounded-xl bg-[#09090b] border border-[#27272a] text-zinc-200 font-mono text-xs placeholder-zinc-600 focus:outline-none focus:border-zinc-400 leading-relaxed"
+                  className="w-full p-4 rounded-xl bg-[#fffaf7] border border-[#efdde2] text-[#53414d] font-mono text-xs placeholder-[#806b76] focus:outline-none focus:border-[#b83d64] leading-relaxed"
                 />
               </div>
 
@@ -598,7 +603,7 @@ export default function AdminInventoryPage() {
                   type="button"
                   onClick={handleCheckPreview}
                   disabled={!rawText.trim()}
-                  className="px-4 py-2 rounded-xl bg-[#18181b] hover:bg-zinc-800 text-zinc-200 font-semibold text-xs border border-[#27272a] transition disabled:opacity-40"
+                  className="px-4 py-2 rounded-xl bg-[#fff0f3] hover:bg-[#fff0f3] text-[#53414d] font-semibold text-xs border border-[#efdde2] transition disabled:opacity-40"
                 >
                   🔍 Cek Pratinjau &amp; Deteksi Duplikat
                 </button>
@@ -607,7 +612,7 @@ export default function AdminInventoryPage() {
                   type="button"
                   onClick={handleCommitImport}
                   disabled={importing || !rawText.trim()}
-                  className="px-5 py-2 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-bold text-xs transition shadow-sm disabled:opacity-40 active:scale-95 flex items-center gap-2"
+                  className="px-5 py-2 rounded-xl bg-[#b83d64] hover:bg-[#9c3054] text-white font-bold text-xs transition shadow-sm disabled:opacity-40 active:scale-95 flex items-center gap-2"
                 >
                   <span>{importing ? "⏳ Menyimpan..." : "💾 Masukkan ke Database"}</span>
                 </button>
@@ -615,17 +620,17 @@ export default function AdminInventoryPage() {
 
               {/* Preview Cards */}
               {preview && (
-                <div className="p-4 rounded-xl bg-[#0a0a0c] border border-[#27272a] space-y-4">
+                <div className="p-4 rounded-xl bg-[#fffaf7] border border-[#efdde2] space-y-4">
                   <div className="flex items-center gap-4 text-xs">
-                    <span className="text-zinc-400">Total Baris: <b>{preview.totalParsed}</b></span>
-                    <span className="text-emerald-400">Siap Masuk: <b>{preview.validPayloads.length}</b></span>
-                    <span className="text-amber-400">Duplikat (Ditolak): <b>{preview.duplicatePayloads.length}</b></span>
+                    <span className="text-[#806b76]">Total Baris: <b>{preview.totalParsed}</b></span>
+                    <span className="text-emerald-700">Siap Masuk: <b>{preview.validPayloads.length}</b></span>
+                    <span className="text-amber-800">Duplikat (Ditolak): <b>{preview.duplicatePayloads.length}</b></span>
                   </div>
 
                   {preview.duplicatePayloads.length > 0 && (
                     <div className="space-y-1.5">
-                      <div className="text-[11px] text-amber-400 font-semibold">Duplikat Terdeteksi:</div>
-                      <div className="p-3 rounded-lg bg-[#121215] border border-amber-500/20 text-amber-200/80 font-mono text-[11px] space-y-1 max-h-32 overflow-y-auto">
+                      <div className="text-[11px] text-amber-800 font-semibold">Duplikat Terdeteksi:</div>
+                      <div className="p-3 rounded-lg bg-white border border-amber-200 text-amber-800 font-mono text-[11px] space-y-1 max-h-32 overflow-y-auto">
                         {preview.duplicatePayloads.map((d, i) => (
                           <div key={i} className="line-through">{d}</div>
                         ))}
@@ -639,19 +644,19 @@ export default function AdminInventoryPage() {
 
           {/* TAB 3: UPLOAD FILE */}
           {activeTab === "upload" && (
-            <div className="p-8 rounded-2xl bg-[#121215] border border-[#27272a] text-center space-y-4 max-w-xl mx-auto">
+            <div className="p-8 rounded-2xl bg-white border border-[#efdde2] text-center space-y-4 max-w-xl mx-auto">
               <div className="text-4xl">📁</div>
               <div>
-                <h3 className="text-base font-bold text-zinc-100">
+                <h3 className="text-base font-bold text-[#392c35]">
                   Upload File Daftar Stok (.txt / .csv)
                 </h3>
-                <p className="text-xs text-zinc-400 mt-1">
+                <p className="text-xs text-[#806b76] mt-1">
                   Pilih file teks berisi data akun atau lisensi (1 baris per item).
                 </p>
               </div>
 
               <div className="pt-2">
-                <label className="px-5 py-2.5 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-bold text-xs cursor-pointer inline-block transition shadow-sm">
+                <label className="px-5 py-2.5 rounded-xl bg-[#b83d64] hover:bg-[#9c3054] text-white font-bold text-xs cursor-pointer inline-block transition shadow-sm">
                   Pilih File
                   <input
                     type="file"

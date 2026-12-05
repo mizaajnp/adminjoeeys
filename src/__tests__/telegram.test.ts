@@ -1,6 +1,9 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { bot } from "@/lib/telegram/bot";
-import { GET } from "@/app/api/telegram/webhook/route";
+import { GET, POST } from "@/app/api/telegram/webhook/route";
+import { NextRequest } from "next/server";
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe("Telegram Bot & Webhook Foundation", () => {
   it("initializes grammY bot instance properly", () => {
@@ -15,5 +18,10 @@ describe("Telegram Bot & Webhook Foundation", () => {
     const data = await res.json();
     expect(data.status).toBe("active");
     expect(data.service).toBe("telegram-bot-webhook");
+  });
+  it("rejects incoming updates when webhook auth is not configured", async () => {
+    vi.stubEnv("TELEGRAM_WEBHOOK_SECRET", "");
+    const response = await POST(new NextRequest("http://localhost/api/telegram/webhook", { method: "POST", body: "{}" }));
+    expect(response.status).toBe(503);
   });
 });

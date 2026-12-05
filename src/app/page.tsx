@@ -1,397 +1,152 @@
+import Image from "next/image";
 import Link from "next/link";
+import {
+  ArrowDown, ArrowRight, ArrowUpRight, Check, Clock3, CreditCard,
+  Heart, Headphones, KeyRound, PackageCheck, Send, ShieldCheck,
+  ShoppingBag, Sparkles, FileDown, MessageSquareText,
+} from "lucide-react";
 import { getData } from "@/lib/firebase/rtdb";
 import type { Product, ProductStats } from "@/types/database";
 import LandingFaq from "@/components/landing/LandingFaq";
+import LandingHeader from "@/components/landing/LandingHeader";
 
 export const dynamic = "force-dynamic";
 
+const botUsername = "j0eeys_bot";
+const telegramBotUrl = `https://t.me/${botUsername}`;
+const productTypes = {
+  LICENSE_KEY: { label: "Akun & lisensi", icon: KeyRound },
+  TEXT: { label: "Produk digital", icon: MessageSquareText },
+  TELEGRAM_FILE: { label: "File digital", icon: FileDown },
+};
+const benefits = [
+  { icon: PackageCheck, title: "Langsung ke chat kamu", text: "Detail produk dikirim otomatis setelah pembayaran terverifikasi." },
+  { icon: CreditCard, title: "Bayar sesimpel scan", text: "Pakai mobile banking atau e-wallet favoritmu yang mendukung QRIS." },
+  { icon: Clock3, title: "Kapan pun kamu mau", text: "Bot siap melayani setiap hari, dari pagi sampai tengah malam." },
+  { icon: Headphones, title: "Ada yang bantu", text: "Temukan menu Bantuan & Support di bot saat kamu butuh bantuan." },
+];
+
 export default async function HomePage() {
-  const storeName = process.env.STORE_NAME || "j0eeys";
-  const botUsername = "j0eeys_bot";
-  const telegramBotUrl = `https://t.me/${botUsername}`;
-
-  // Fetch live products and stock stats
-  const rawProducts = (await getData<Record<string, Product>>("products")) || {};
-  const rawStats = (await getData<Record<string, ProductStats>>("productStats")) || {};
-
-  const products = Object.values(rawProducts).filter((p) => p.active);
+  const storeName = process.env.STORE_NAME || "j0eeys Premiums";
+  const [rawProducts, rawStats] = await Promise.all([
+    getData<Record<string, Product>>("products"),
+    getData<Record<string, ProductStats>>("productStats"),
+  ]);
+  const products = Object.values(rawProducts || {}).filter((p) => p.active);
+  const stats = rawStats || {};
 
   return (
-    <div className="min-h-screen bg-[#09090b] text-[#f4f4f5] selection:bg-white selection:text-zinc-950 font-sans">
-      {/* Background Ambient Glows */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
-        <div className="absolute -top-40 left-1/2 -translate-x-1/2 w-[700px] h-[500px] bg-blue-600/10 rounded-full blur-[140px]" />
-        <div className="absolute top-1/3 -right-40 w-[450px] h-[450px] bg-purple-600/10 rounded-full blur-[140px]" />
-        <div className="absolute bottom-20 -left-40 w-[450px] h-[450px] bg-emerald-600/10 rounded-full blur-[140px]" />
+    <div className="storefront min-h-screen bg-[#fffaf7] text-[#392c35] selection:bg-[#f5c8d4]">
+      <a href="#main-content" className="skip-link">Lewati ke konten</a>
+      <div className="announcement-bar">
+        <Sparkles size={13} aria-hidden="true" />
+        <span>A little premium, a lot of happy.</span>
+        <span className="announcement-divider" aria-hidden="true">/</span>
+        <span className="hidden sm:inline">Your daily digital favorites</span>
+        <Heart size={12} aria-hidden="true" />
       </div>
+      <LandingHeader storeName={storeName} telegramBotUrl={telegramBotUrl} />
 
-      {/* 1. NAVBAR */}
-      <header className="sticky top-0 z-50 bg-[#09090b]/80 backdrop-blur-md border-b border-[#222226]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center text-zinc-950 font-bold text-sm shadow-sm">
-              ⚡
+      <main id="main-content">
+        <section className="brand-container hero-section" aria-labelledby="hero-title">
+          <div className="hero-copy">
+            <div className="eyebrow"><span className="tiny-star">✦</span> WELCOME TO J0EEYS PREMIUMS</div>
+            <h1 id="hero-title">Favorit digitalmu,<br />sekarang lebih<br /><span className="serif-accent">premium.</span><Sparkles className="hero-title-sparkle" aria-hidden="true" /></h1>
+            <p className="hero-description">Akun, lisensi, dan produk digital untuk nemenin harimu. Pilih favoritmu, bayar pakai QRIS, lalu terima langsung di Telegram. Semudah itu.</p>
+            <div className="hero-actions">
+              <a href={telegramBotUrl} target="_blank" rel="noopener noreferrer" className="brand-button"><Send size={17} aria-hidden="true" /> Belanja di Telegram <ArrowUpRight size={17} aria-hidden="true" /></a>
+              <a href="#katalog" className="text-link">Lihat katalog <ArrowDown size={16} aria-hidden="true" /></a>
             </div>
-            <div className="font-bold text-base tracking-tight text-zinc-100">
-              {storeName}
+            <div className="hero-assurances">
+              <span><Check size={14} /> Otomatis 24/7</span>
+              <span><Check size={14} /> Pembayaran QRIS</span>
+              <span><Check size={14} /> Support tersedia</span>
             </div>
-          </Link>
-
-          <nav className="hidden md:flex items-center gap-6 text-xs font-medium text-zinc-400">
-            <a href="#katalog" className="hover:text-white transition">
-              Katalog Produk
-            </a>
-            <a href="#cara-kerja" className="hover:text-white transition">
-              Cara Order
-            </a>
-            <a href="#keunggulan" className="hover:text-white transition">
-              Keunggulan
-            </a>
-            <a href="#faq" className="hover:text-white transition">
-              FAQ
-            </a>
-          </nav>
-
-          <div className="flex items-center gap-3">
-            <Link
-              href="/admin/login"
-              className="text-xs font-medium text-zinc-400 hover:text-zinc-200 px-3 py-1.5 transition hidden sm:inline-block"
-            >
-              Admin Panel
-            </Link>
-            <a
-              href={telegramBotUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-4 py-2 rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-xs transition shadow-sm active:scale-95 flex items-center gap-1.5"
-            >
-              <span>🤖</span>
-              <span>Buka Bot Telegram</span>
-            </a>
-          </div>
-        </div>
-      </header>
-
-      <main className="relative z-10 space-y-24 sm:space-y-32 pb-24">
-        {/* 2. HERO SECTION */}
-        <section className="pt-16 sm:pt-24 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto text-center space-y-8">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#18181b] border border-[#27272a] text-xs font-medium text-zinc-300">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>Sistem Otomatis 24 Jam • Pembayaran QRIS Instan</span>
           </div>
 
-          <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-zinc-100 leading-[1.15] max-w-4xl mx-auto">
-            Beli Akun, Lisensi &amp; Produk Digital Otomatis via{" "}
-            <span className="bg-gradient-to-r from-blue-400 via-indigo-300 to-purple-400 bg-clip-text text-transparent">
-              Telegram
-            </span>
-          </h1>
-
-          <p className="text-sm sm:text-base text-zinc-400 max-w-2xl mx-auto leading-relaxed">
-            Tanpa perlu menunggu konfirmasi admin. Pilih produk favorit Anda, scan kode QRIS menggunakan mobile banking atau e-wallet apa saja, dan pesanan Anda langsung terkirim otomatis detik itu juga.
-          </p>
-
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-            <a
-              href={telegramBotUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-bold text-sm transition shadow-lg shadow-white/10 active:scale-95 flex items-center justify-center gap-2"
-            >
-              <span>🚀</span>
-              <span>Beli Sekarang di @{botUsername}</span>
-            </a>
-            <a
-              href="#katalog"
-              className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-[#18181b] hover:bg-zinc-800 text-zinc-200 font-semibold text-sm border border-[#27272a] transition flex items-center justify-center gap-2"
-            >
-              <span>🛍</span>
-              <span>Lihat Katalog Produk</span>
-            </a>
-          </div>
-
-          {/* Social Proof / Key Highlights */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-8 border-t border-[#222226] max-w-4xl mx-auto text-left">
-            <div className="p-3.5 rounded-xl bg-[#121215]/60 border border-[#222226]">
-              <div className="text-xs text-zinc-500 font-medium">Kecepatan Kirim</div>
-              <div className="text-base font-bold text-zinc-200 mt-0.5">⚡ &lt; 5 Detik</div>
+          <div className="hero-art">
+            <div className="hero-art-card">
+              <div className="art-card-top"><span>THE PREMIUM LITTLE THINGS</span><Sparkles size={17} aria-hidden="true" /></div>
+              <div className="hero-logo-wrap">
+                <Image src="/brand/logo-vertical.webp" alt="Logo j0eeys Premiums dengan maskot burung pink" width={900} height={802} priority sizes="(max-width: 767px) 80vw, 440px" className="hero-logo" />
+              </div>
+              <div className="art-card-bottom"><span>Made for your digital life.</span><Heart size={15} aria-hidden="true" /></div>
             </div>
-            <div className="p-3.5 rounded-xl bg-[#121215]/60 border border-[#222226]">
-              <div className="text-xs text-zinc-500 font-medium">Metode Pembayaran</div>
-              <div className="text-base font-bold text-emerald-400 mt-0.5">💳 Semua QRIS</div>
-            </div>
-            <div className="p-3.5 rounded-xl bg-[#121215]/60 border border-[#222226]">
-              <div className="text-xs text-zinc-500 font-medium">Jam Operasional</div>
-              <div className="text-base font-bold text-blue-400 mt-0.5">🤖 24 Jam Non-Stop</div>
-            </div>
-            <div className="p-3.5 rounded-xl bg-[#121215]/60 border border-[#222226]">
-              <div className="text-xs text-zinc-500 font-medium">Kualitas Akun</div>
-              <div className="text-base font-bold text-purple-400 mt-0.5">🛡️ Bergaransi</div>
-            </div>
+            <div className="floating-note"><span className="floating-note-icon"><ShoppingBag size={19} aria-hidden="true" /></span><div><strong>Pilih. Bayar. Enjoy!</strong><span>Upgrade kecil, happy setiap hari.</span></div><span className="note-star" aria-hidden="true">✦</span></div>
+            <div className="art-side-note" aria-hidden="true">a little joy, just for you ♡</div>
           </div>
         </section>
 
-        {/* 3. LIVE PRODUCT SHOWCASE */}
-        <section id="katalog" className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8">
-          <div className="text-center space-y-2">
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-100">
-              Katalog Produk Tersedia
-            </h2>
-            <p className="text-xs sm:text-sm text-zinc-400 max-w-md mx-auto">
-              Daftar produk aktif yang siap dibeli dan dikirim otomatis melalui bot Telegram
-            </p>
+        <div className="service-strip">
+          <div className="brand-container service-strip-inner">
+            <span><Sparkles size={17} /> Digital favorites</span><span className="strip-star" aria-hidden="true">✦</span>
+            <span><CreditCard size={17} /> Bayar dengan QRIS</span><span className="strip-star" aria-hidden="true">✦</span>
+            <span><PackageCheck size={17} /> Dikirim otomatis</span><span className="strip-star" aria-hidden="true">✦</span>
+            <span><Heart size={17} /> A little more premium</span>
+          </div>
+        </div>
+
+        <section id="katalog" className="brand-container catalog-section section-space" aria-labelledby="catalog-title">
+          <div className="section-header">
+            <div><div className="eyebrow"><ShoppingBag size={14} /> THE GOOD STUFF</div><h2 id="catalog-title">Temukan favorit <span className="serif-accent">barumu.</span></h2><p>Pilihan produk digital, siap menemani aktivitasmu.</p></div>
+            <span className="catalog-count"><span className="status-dot" /> {products.length} produk aktif</span>
           </div>
 
           {products.length === 0 ? (
-            <div className="p-12 text-center rounded-2xl bg-[#121215] border border-[#27272a] space-y-3 max-w-md mx-auto">
-              <div className="text-3xl">🛍</div>
-              <div className="text-sm font-semibold text-zinc-200">Belum Ada Produk</div>
-              <p className="text-xs text-zinc-400">
-                Admin sedang memperbarui daftar stok produk. Silakan cek kembali beberapa saat lagi.
-              </p>
+            <div className="catalog-empty">
+              <span className="empty-icon"><ShoppingBag size={29} strokeWidth={1.5} /></span>
+              <h3>Favorit baru sedang disiapkan.</h3>
+              <p>Kami sedang memperbarui katalog. Mampir lagi nanti atau cek langsung lewat bot Telegram, ya.</p>
+              <a href={telegramBotUrl} target="_blank" rel="noopener noreferrer" className="text-link">Cek di Telegram <ArrowUpRight size={16} /></a>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {products.map((prod) => {
-                const stock = rawStats[prod.id]?.available || 0;
-                let stockBadge = (
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/10 text-blue-400 border border-blue-500/20">
-                    Unlimited
-                  </span>
-                );
-
-                if (prod.type === "LICENSE_KEY") {
-                  if (stock > 5) {
-                    stockBadge = (
-                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                        Stok Tersedia ({stock})
-                      </span>
-                    );
-                  } else if (stock > 0) {
-                    stockBadge = (
-                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                        Stok Terbatas ({stock})
-                      </span>
-                    );
-                  } else {
-                    stockBadge = (
-                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">
-                        Stok Habis
-                      </span>
-                    );
-                  }
-                }
-
+            <div className="product-grid">
+              {products.map((product, index) => {
+                const stock = stats[product.id]?.available || 0;
+                const isLimited = product.type === "LICENSE_KEY";
+                const soldOut = isLimited && stock === 0;
+                const type = productTypes[product.type];
+                const ProductIcon = type.icon;
                 return (
-                  <div
-                    key={prod.id}
-                    className="p-6 rounded-2xl bg-[#121215] border border-[#27272a] hover:border-zinc-700 transition-all duration-200 flex flex-col justify-between space-y-6 shadow-sm group"
-                  >
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-[#1a1a1e] text-zinc-400 border border-[#2e2e33]">
-                          {prod.type}
-                        </span>
-                        {stockBadge}
-                      </div>
-
-                      <div>
-                        <h3 className="text-lg font-bold text-zinc-100 group-hover:text-white transition">
-                          {prod.name}
-                        </h3>
-                        <p className="text-xs text-zinc-400 mt-1.5 line-clamp-2 leading-relaxed">
-                          {prod.description || "Produk digital berkualitas dengan pengiriman otomatis instan."}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="pt-4 border-t border-[#222226] flex items-center justify-between gap-4">
-                      <div>
-                        <div className="text-[10px] text-zinc-500 font-medium">Harga</div>
-                        <div className="text-lg font-extrabold text-zinc-100">
-                          Rp{prod.price.toLocaleString("id-ID")}
-                        </div>
-                      </div>
-
-                      <a
-                        href={telegramBotUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="px-4 py-2 rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 font-bold text-xs transition shadow-sm active:scale-95 flex items-center gap-1.5"
-                      >
-                        <span>Beli di Bot</span>
-                        <span>&rarr;</span>
-                      </a>
-                    </div>
-                  </div>
+                  <article key={product.id} className={`product-card product-tone-${index % 3}`}>
+                    <div className="product-card-top"><span className="product-icon"><ProductIcon size={24} strokeWidth={1.5} aria-hidden="true" /></span><span className={`stock-badge ${soldOut ? "stock-empty" : isLimited && stock <= 5 ? "stock-low" : "stock-ready"}`}><span />{!isLimited ? "Selalu tersedia" : soldOut ? "Stok habis" : stock <= 5 ? `Tersisa ${stock}` : `Tersedia · ${stock}`}</span></div>
+                    <div className="product-info"><span className="product-category">{type.label}</span><h3>{product.name}</h3><p>{product.description || "Produk digital pilihan dengan pengiriman otomatis ke Telegram kamu."}</p></div>
+                    <div className="product-card-bottom"><div><span className="price-label">Harga produk</span><strong>Rp{product.price.toLocaleString("id-ID")}</strong></div><a href={telegramBotUrl} target="_blank" rel="noopener noreferrer" className={soldOut ? "product-buy product-check" : "product-buy"} aria-label={`${soldOut ? "Cek stok" : "Beli"} ${product.name} di Telegram`}>{soldOut ? "Cek di bot" : "Beli sekarang"}<ArrowUpRight size={15} /></a></div>
+                  </article>
                 );
               })}
             </div>
           )}
+          <p className="catalog-footnote"><Send size={13} /> Semua pembelian diproses melalui <a href={telegramBotUrl} target="_blank" rel="noopener noreferrer">@{botUsername}</a>.</p>
         </section>
 
-        {/* 4. HOW IT WORKS (3 Simple Steps) */}
-        <section id="cara-kerja" className="px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto space-y-12">
-          <div className="text-center space-y-2">
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-100">
-              Cara Order Sangat Mudah
-            </h2>
-            <p className="text-xs sm:text-sm text-zinc-400 max-w-md mx-auto">
-              Hanya 3 langkah sederhana untuk mendapatkan produk digital dalam hitungan detik
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="p-6 rounded-2xl bg-[#121215] border border-[#27272a] space-y-4">
-              <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20 flex items-center justify-center font-bold text-sm">
-                01
-              </div>
-              <h3 className="text-base font-bold text-zinc-100">
-                Pilih Produk di Telegram
-              </h3>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                Buka bot <span className="text-zinc-200 font-mono">@{botUsername}</span>, ketik <span className="text-zinc-200 font-mono">/start</span>, lalu pilih produk yang Anda butuhkan di menu Katalog.
-              </p>
-            </div>
-
-            <div className="p-6 rounded-2xl bg-[#121215] border border-[#27272a] space-y-4">
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center justify-center font-bold text-sm">
-                02
-              </div>
-              <h3 className="text-base font-bold text-zinc-100">
-                Scan &amp; Bayar via QRIS
-              </h3>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                Bot akan mengirimkan gambar QRIS unik. Scan menggunakan aplikasi m-Banking (BCA, Mandiri, BRI) atau E-Wallet (GoPay, OVO, Dana).
-              </p>
-            </div>
-
-            <div className="p-6 rounded-2xl bg-[#121215] border border-[#27272a] space-y-4">
-              <div className="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20 flex items-center justify-center font-bold text-sm">
-                03
-              </div>
-              <h3 className="text-base font-bold text-zinc-100">
-                Produk Terkirim Instan
-              </h3>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                Begitu pembayaran terverifikasi, detail akun / lisensi / file langsung dikirim otomatis ke chat Telegram Anda saat itu juga.
-              </p>
+        <section id="cara-kerja" className="how-section section-space" aria-labelledby="how-title">
+          <div className="brand-container">
+            <div className="section-header centered"><div><div className="eyebrow">LESS HASSLE, MORE HAPPY</div><h2 id="how-title">Tiga langkah. <span className="serif-accent">Beres, deh.</span></h2><p>Tanpa chat bolak-balik. Tanpa menunggu konfirmasi admin.</p></div></div>
+            <div className="steps-grid">
+              <div className="step-card"><div className="step-top"><span className="step-number">01</span><Send size={24} strokeWidth={1.5} aria-hidden="true" /></div><h3>Pilih yang kamu suka</h3><p>Buka <a href={telegramBotUrl} target="_blank" rel="noopener noreferrer">@{botUsername}</a>, ketik <code>/start</code>, lalu pilih produk dari menu katalog.</p><span className="step-caption">Your next favorite awaits <ArrowRight size={14} /></span></div>
+              <div className="step-card"><div className="step-top"><span className="step-number">02</span><CreditCard size={26} strokeWidth={1.5} aria-hidden="true" /></div><h3>Scan, bayar, selesai</h3><p>Gunakan QRIS dari bot dan bayar dengan mobile banking atau e-wallet pilihanmu.</p><span className="step-caption">Satu scan, semudah itu <ArrowRight size={14} /></span></div>
+              <div className="step-card"><div className="step-top"><span className="step-number">03</span><PackageCheck size={26} strokeWidth={1.5} aria-hidden="true" /></div><h3>Enjoy your upgrade!</h3><p>Setelah pembayaran terverifikasi, detail akun, lisensi, atau file masuk otomatis ke chat kamu.</p><span className="step-caption">Sent with a little love <Heart size={14} /></span></div>
             </div>
           </div>
         </section>
 
-        {/* 5. KEUNGGULAN TOKO */}
-        <section id="keunggulan" className="px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto space-y-12">
-          <div className="text-center space-y-2">
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-100">
-              Mengapa Berbelanja di {storeName}?
-            </h2>
-            <p className="text-xs sm:text-sm text-zinc-400 max-w-md mx-auto">
-              Keamanan, kecepatan, dan kenyamanan bertransaksi adalah prioritas utama kami
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="p-5 rounded-xl bg-[#121215] border border-[#27272a] space-y-2">
-              <div className="text-2xl">⚡</div>
-              <div className="font-bold text-sm text-zinc-100">Auto-Delivery Instan</div>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                Pengiriman otomatis berbasis cloud server tanpa ketergantungan admin manual.
-              </p>
-            </div>
-
-            <div className="p-5 rounded-xl bg-[#121215] border border-[#27272a] space-y-2">
-              <div className="text-2xl">💳</div>
-              <div className="font-bold text-sm text-zinc-100">QRIS Dinamis Resmi</div>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                Nominal pas tanpa kode unik membingungkan, terverifikasi otomatis oleh gateway bank.
-              </p>
-            </div>
-
-            <div className="p-5 rounded-xl bg-[#121215] border border-[#27272a] space-y-2">
-              <div className="text-2xl">🔒</div>
-              <div className="font-bold text-sm text-zinc-100">Anti-Duplikasi Stok</div>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                Setiap akun dilindungi hash enkripsi SHA-256 dan hanya diberikan ke 1 pembeli.
-              </p>
-            </div>
-
-            <div className="p-5 rounded-xl bg-[#121215] border border-[#27272a] space-y-2">
-              <div className="text-2xl">🛡️</div>
-              <div className="font-bold text-sm text-zinc-100">Garansi &amp; Support</div>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                Layanan bantuan siap membantu jika Anda mengalami kendala pada produk yang dibeli.
-              </p>
-            </div>
-          </div>
+        <section id="keunggulan" className="brand-container section-space" aria-labelledby="benefits-title">
+          <div className="section-header"><div><div className="eyebrow"><Heart size={14} /> THE J0EEYS WAY</div><h2 id="benefits-title">Belanja nyaman,<br /><span className="serif-accent">happy kemudian.</span></h2></div><p className="section-intro">Hal-hal kecil yang bikin pengalaman belanja digitalmu terasa lebih menyenangkan.</p></div>
+          <div className="benefits-grid">{benefits.map(({ icon: Icon, title, text }) => <div className="benefit" key={title}><span className="benefit-icon"><Icon size={22} strokeWidth={1.5} aria-hidden="true" /></span><h3>{title}</h3><p>{text}</p></div>)}</div>
         </section>
 
-        {/* 6. FAQ SECTION */}
-        <section id="faq" className="px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto space-y-8">
-          <div className="text-center space-y-2">
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-100">
-              Pertanyaan yang Sering Diajukan
-            </h2>
-            <p className="text-xs sm:text-sm text-zinc-400 max-w-md mx-auto">
-              Jawaban lengkap seputar alur transaksi, pembayaran, dan garansi
-            </p>
-          </div>
-
+        <section id="faq" className="brand-container faq-section section-space" aria-labelledby="faq-title">
+          <div className="faq-intro"><div className="eyebrow">A LITTLE HELP</div><h2 id="faq-title">Masih<br /><span className="serif-accent">penasaran?</span></h2><p>Kami rangkum yang sering ditanyakan. Biar kamu makin yakin sebelum belanja.</p><a href={telegramBotUrl} target="_blank" rel="noopener noreferrer" className="text-link">Tanya lewat bot <ArrowUpRight size={16} /></a></div>
           <LandingFaq />
         </section>
 
-        {/* 7. BOTTOM CTA BANNER */}
-        <section className="px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto">
-          <div className="p-8 sm:p-12 rounded-3xl bg-gradient-to-b from-[#18181b] to-[#121215] border border-[#27272a] text-center space-y-6 shadow-2xl relative overflow-hidden">
-            <div className="absolute inset-0 bg-blue-500/5 blur-3xl pointer-events-none" />
-            <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-white text-zinc-950 font-bold text-2xl shadow-lg">
-              ⚡
-            </div>
-            <div className="space-y-2 max-w-xl mx-auto">
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-zinc-100 tracking-tight">
-                Siap Melakukan Transaksi Pertama?
-              </h2>
-              <p className="text-xs sm:text-sm text-zinc-400">
-                Buka bot Telegram sekarang dan nikmati kemudahan pembelian produk digital 24 jam non-stop.
-              </p>
-            </div>
-            <div className="pt-2">
-              <a
-                href={telegramBotUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-8 py-4 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-bold text-sm transition shadow-xl active:scale-95 inline-flex items-center gap-2"
-              >
-                <span>🤖</span>
-                <span>Buka Bot @{botUsername}</span>
-              </a>
-            </div>
-          </div>
+        <section className="brand-container final-cta-wrap">
+          <div className="final-cta"><div className="cta-symbol" aria-hidden="true">✦</div><div><div className="eyebrow">A LITTLE UPGRADE STARTS HERE</div><h2>Harimu pantas dapat<br />sentuhan <span className="serif-accent">premium.</span></h2><p>Yuk, temukan produk digital favoritmu di j0eeys.</p><a href={telegramBotUrl} target="_blank" rel="noopener noreferrer" className="brand-button"><Send size={17} /> Buka @{botUsername} <ArrowUpRight size={17} /></a></div><div className="cta-heart" aria-hidden="true"><Heart strokeWidth={0.7} /></div></div>
         </section>
       </main>
 
-      {/* 8. FOOTER */}
-      <footer className="border-t border-[#222226] bg-[#070709] py-8 text-center text-xs text-zinc-500">
-        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <span className="font-bold text-zinc-300">{storeName}</span>
-            <span>• AutoStore Digital Telegram Bot</span>
-          </div>
-          <div className="flex items-center gap-6">
-            <a
-              href={telegramBotUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-zinc-400 hover:text-white transition"
-            >
-              Telegram Bot (@{botUsername})
-            </a>
-            <Link href="/admin/login" className="text-zinc-400 hover:text-white transition">
-              Web Admin
-            </Link>
-          </div>
-        </div>
-      </footer>
+      <footer className="brand-footer"><div className="brand-container"><div className="footer-main"><div><Link href="/" aria-label={`${storeName} — beranda`}><Image src="/brand/logo-horizontal.webp" alt={storeName} width={1400} height={528} sizes="180px" className="footer-logo" /></Link><p>A little premium, a lot of happy.<br />Produk digital untuk setiap harimu.</p></div><div className="footer-links"><a href="#katalog">Katalog</a><a href="#cara-kerja">Cara order</a><a href="#faq">FAQ</a><a href={telegramBotUrl} target="_blank" rel="noopener noreferrer">Telegram <ArrowUpRight size={13} /></a></div><div className="footer-signoff"><ShieldCheck size={18} /><span>Belanja mudah.<br /><strong>Langsung di Telegram.</strong></span></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} {storeName}. Made with a little love.</span><Link href="/admin/login">Admin <ArrowUpRight size={12} /></Link></div></div></footer>
     </div>
   );
 }

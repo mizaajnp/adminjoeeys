@@ -2,7 +2,9 @@
 
 ## Current Status
 
-🎉 **ALL PHASES (PHASE 0 — PHASE 12) COMPLETED & PRODUCTION READY**
+**QRISGate adalah satu-satunya provider pembayaran.** Validasi lokal mencakup
+checkout, webhook, polling, dan fulfillment; transaksi live masih perlu diuji
+dengan kredensial merchant. Lihat [panduan pembayaran](QRISGATE.md).
 
 ## Summary of Completed Phases
 
@@ -39,31 +41,32 @@
   - Buyer metadata tracking in `/users/{telegramUserId}`.
 
 - [x] **PHASE 6 — Orders & Stock Reservation** (Passed Gate 6)
-  - Unique Order ID generator (`TG-YYYYMMDD-XXXXXX`).
+  - Unique Order ID generator (`TG-YYYYMMDD-<128-bit random ID>`).
   - Order state machine with validated transitions (`src/lib/state/orderStateMachine.ts`).
   - Atomic stock reservation via RTDB transactions (`src/lib/services/orderService.ts`).
   - Automatic release of stock reservation upon expiry or cancellation.
 
-- [x] **PHASE 7 — Midtrans Sandbox QRIS** (Passed Gate 7)
-  - `PaymentProvider` interface abstraction (`src/lib/payment/types.ts`).
-  - Midtrans Core API adapter (`src/lib/payment/midtrans.ts`).
-  - Dynamic QRIS generation & image rendering via `qrcode`.
-  - Telegram interactive purchase flow sending QRIS image directly to buyer chat.
+- [x] **PHASE 7 — QRISGate Checkout**
+  - Server-side QRISGate adapter (`src/lib/payment/qrisgate.ts`).
+  - Database pricing, exact integer payable amount, and unique external order ID.
+  - Provider PNG requested with `include_qr_image: true` and sent directly to Telegram.
+  - Exact amount, expiry, status button, and checkout URL fallback on the same order.
 
 - [x] **PHASE 8 & 9 — Webhook & Automated Fulfillment** (Passed Gate 8 & 9)
-  - Idempotent Midtrans webhook route (`/api/webhooks/midtrans`).
+  - Raw-body HMAC verification and idempotent durable inbox (`/api/webhooks/qrisgate`).
   - Fulfillment engine with atomic `PROCESSING` claim (`src/lib/services/fulfillmentService.ts`).
   - Instant automated delivery of license keys, text access, and Telegram files.
   - Admin retry capability (`retryFulfillment`).
 
 - [x] **PHASE 10 — Admin Orders, Operations & Audit Trail** (Passed Gate 10)
   - Orders listing & detail modal (`/admin/orders`).
-  - Midtrans status synchronization button & manual retry button.
+  - QRISGate status synchronization button & manual retry button.
   - Complete audit trail viewer (`/admin/audit-logs`).
 
 - [x] **PHASE 11 — Reconciliation & Hardening** (Passed Gate 11)
   - Internal reconciliation route protected by `CRON_SECRET` (`/api/internal/reconcile`).
-  - Automatic sweep of expired pending orders releasing reserved stocks.
+  - Payment worker polling every 3 seconds for up to 15 minutes.
+  - Inventory released on confirmed expiry; provider outages retain reservations.
 
 - [x] **PHASE 12 — Production Readiness & Runbook** (Passed Gate 12)
   - Comprehensive operations & emergency guide (`docs/RUNBOOK.md`).
@@ -71,11 +74,13 @@
 
 ## Tests Last Run
 
-- lint: PASS (0 errors, 0 warnings)
+- lint: PASS (one existing custom-font warning in the app layout)
 - typecheck: PASS (0 errors)
-- unit: PASS (21/21 tests in 10 test files)
-- build: PASS (All 25 static & dynamic routes generated)
+- unit: Checkout, raw-body HMAC, replay rejection, idempotency, fallback polling,
+  inventory ownership, and fulfillment covered by the test suite.
+- build: Production build verification required after code changes.
 
 ## Launch Readiness
 
-System is fully built, tested, and ready for deployment to Vercel and production use.
+Deploy the Next.js server, apply Firebase rules, configure gateway/Telegram
+webhooks, and run the persistent payment worker before live end-to-end validation.

@@ -1,5 +1,5 @@
 import { bot } from "../lib/telegram/bot";
-import { reconcilePendingOrders } from "../lib/services/reconciliationService";
+import { startPaymentWorker } from "../lib/payment/worker";
 
 async function runLocalBot() {
   console.log("--------------------------------------------------");
@@ -16,26 +16,15 @@ async function runLocalBot() {
     console.log("💬 Buka aplikasi Telegram Anda, cari @" + me.username + ", lalu kirim /start");
     console.log("--------------------------------------------------");
 
-    // 3. Start Background Auto-Expire & Reconciliation Worker (Every 60s)
-    setInterval(async () => {
-      try {
-        const res = await reconcilePendingOrders();
-        if (res.expiredCount > 0 || res.settledCount > 0) {
-          console.log(
-            `[AUTO_RECONCILE] ${res.expiredCount} order expired (stok dikembalikan), ${res.settledCount} order terbayar diproses.`
-          );
-        }
-      } catch (cronErr) {
-        console.error("[AUTO_RECONCILE_ERROR]", cronErr);
-      }
-    }, 60 * 1000);
+    // Local polling mode also runs the durable payment worker every 3 seconds.
+    const stopWorker = startPaymentWorker();
 
     // 4. Start receiving updates
-    await bot.start({
+    try { await bot.start({
       onStart: () => {
         console.log("🚀 Bot siap merespons chat secara instan & background auto-expire aktif!");
       },
-    });
+    }); } finally { await stopWorker(); }
   } catch (error) {
     console.error("❌ Gagal menjalankan bot:", error);
   }

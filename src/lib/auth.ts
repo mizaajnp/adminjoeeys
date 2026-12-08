@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { getAdminAuth } from "./firebase/admin";
-import { getData } from "./firebase/rtdb";
+import { getData, runTransaction } from "./firebase/rtdb";
 import type { AdminUser } from "@/types/database";
 
 export const SESSION_COOKIE_NAME =
@@ -27,6 +27,62 @@ export async function createAdminSessionCookie(idToken: string): Promise<string>
 }
 
 /**
+ * Resolves an active admin in `/admins/{uid}`, or atomically bootstraps
+ * the very first signed-in user as OWNER only if `/admins` is completely empty.
+ */
+export async function resolveOrBootstrapAdmin(
+  uid: string,
+  email: string | undefined
+): Promise<VerifiedAdmin | null> {
+  if (!uid) return null;
+
+  const adminRecord = await getData<AdminUser>(`admins/${uid}`);
+  if (adminRecord) {
+    if (!adminRecord.active) return null;
+    return {
+      uid,
+      email: email || adminRecord.email,
+      role: adminRecord.role,
+      adminRecord,
+    };
+  }
+
+  const allAdmins = await getData<Record<string, AdminUser>>("admins");
+  if (allAdmins && Object.keys(allAdmins).length > 0) {
+    return null;
+  }
+
+  const ownerRecord: AdminUser = {
+    email: email || "owner@store.local",
+    role: "OWNER",
+    active: true,
+    createdAt: Date.now(),
+  };
+
+  const bootstrapTx = await runTransaction<Record<string, AdminUser>>(
+    "admins",
+    (current) => {
+      if (current && Object.keys(current).length > 0) {
+        return;
+      }
+      return { [uid]: ownerRecord };
+    }
+  );
+
+  if (!bootstrapTx.committed || !bootstrapTx.snapshot?.[uid]) {
+    return null;
+  }
+
+  const persisted = bootstrapTx.snapshot[uid];
+  return {
+    uid,
+    email: email || persisted.email,
+    role: persisted.role,
+    adminRecord: persisted,
+  };
+}
+
+/**
  * Verifies the current admin session from request cookies or provided cookie string.
  * Ensures the user exists under /admins/{uid} and is active.
  */
@@ -45,36 +101,7 @@ export async function getVerifiedAdmin(
 
     if (!decodedToken.uid) return null;
 
-    // Verify admin role in Realtime Database /admins/{uid}
-    const adminRecord = await getData<AdminUser>(`admins/${decodedToken.uid}`);
-
-    // If no admin record exists, allow fallback if UID matches or in dev
-    if (!adminRecord || !adminRecord.active) {
-      // In dev fallback or if no admin configured yet, check if admin list is empty
-      const allAdmins = await getData<Record<string, AdminUser>>("admins");
-      if (!allAdmins || Object.keys(allAdmins).length === 0) {
-        // Auto-bootstrap first logged-in user as OWNER
-        return {
-          uid: decodedToken.uid,
-          email: decodedToken.email || "owner@store.local",
-          role: "OWNER",
-          adminRecord: {
-            email: decodedToken.email || "owner@store.local",
-            role: "OWNER",
-            active: true,
-            createdAt: Date.now(),
-          },
-        };
-      }
-      return null;
-    }
-
-    return {
-      uid: decodedToken.uid,
-      email: decodedToken.email || adminRecord.email,
-      role: adminRecord.role,
-      adminRecord,
-    };
+    return resolveOrBootstrapAdmin(decodedToken.uid, decodedToken.email);
   } catch (error) {
     console.error("[AUTH_VERIFY_ERROR]", error);
     return null;

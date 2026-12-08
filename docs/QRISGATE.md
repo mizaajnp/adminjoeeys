@@ -58,7 +58,10 @@ QRISGATE_WEBHOOK_SECRET=
 Ambil nilainya dari Dashboard QRISGate → API Keys. Isi juga konfigurasi Firebase
 Admin, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `BOT_USERNAME`, `APP_URL`,
 dan `CRON_SECRET`. Jangan menambahkan prefix `NEXT_PUBLIC_` pada kredensial gateway.
-Return URL diarahkan ke `https://t.me/<BOT_USERNAME>`.
+Set `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`, dan
+`FIREBASE_DATABASE_URL` di environment Production pada Vercel, lalu redeploy.
+QRISGate mengarahkan pembeli ke `https://t.me/<BOT_USERNAME>` atau ke halaman utama
+`APP_URL`. Jika keduanya kosong atau tidak valid, checkout tetap dibuat tanpa URL pengalihan.
 
 Di dashboard QRISGate, set webhook publik menjadi:
 

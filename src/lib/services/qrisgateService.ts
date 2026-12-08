@@ -20,7 +20,7 @@ export async function withPaymentLock<T>(orderId: string, work: () => Promise<T>
   const path = `paymentProcessingLocks/${orderId}`;
   const result = await runTransaction<Lease>(path, (current) => {
     if (current && current.until > now) return;
-    return { token, until: now + 120_000 };
+    return { token, until: now + 30_000 };
   });
   if (!result.committed) throw new Error("PAYMENT_BUSY");
   try { return await work(); }

@@ -22,6 +22,7 @@ export default function AdminProductsPage() {
   const [type, setType] = useState<ProductType>("LICENSE_KEY");
   const [active, setActive] = useState(true);
   const [textPayload, setTextPayload] = useState("");
+  const [canvaInviteUrl, setCanvaInviteUrl] = useState("");
   const [telegramFileId, setTelegramFileId] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -52,6 +53,7 @@ export default function AdminProductsPage() {
     setType("LICENSE_KEY");
     setActive(true);
     setTextPayload("");
+    setCanvaInviteUrl("");
     setTelegramFileId("");
     setFormError(null);
     setModalOpen(true);
@@ -65,6 +67,7 @@ export default function AdminProductsPage() {
     setType(prod.type);
     setActive(prod.active);
     setTextPayload(prod.textPayload || "");
+    setCanvaInviteUrl(prod.canvaInviteUrl || "");
     setTelegramFileId(prod.telegramFileId || "");
     setFormError(null);
     setModalOpen(true);
@@ -83,6 +86,7 @@ export default function AdminProductsPage() {
         type,
         active,
         textPayload: type === "TEXT" ? textPayload : null,
+        canvaInviteUrl: type !== "TELEGRAM_FILE" ? canvaInviteUrl.trim() || null : null,
         telegramFileId: type === "TELEGRAM_FILE" ? telegramFileId : null,
       };
 
@@ -243,7 +247,13 @@ export default function AdminProductsPage() {
                   <span className="text-[#806b76]">Auto / Unlimited</span>
                 );
 
-                if (prod.type === "LICENSE_KEY") {
+                if (prod.canvaInviteUrl) {
+                  stockBadge = (
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      Auto-Claim Canva
+                    </span>
+                  );
+                } else if (prod.type === "LICENSE_KEY") {
                   if (stockCount > 5) {
                     stockBadge = (
                       <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -277,6 +287,13 @@ export default function AdminProductsPage() {
                       <span className="px-2 py-1 rounded text-[10px] font-mono font-semibold bg-[#fff0f3] text-[#66515e] border border-[#efdde2]">
                         {prod.type}
                       </span>
+                      {prod.canvaInviteUrl && (
+                        <div className="mt-1">
+                          <span className="px-2 py-0.5 rounded text-[9px] font-mono font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            AUTO-CLAIM CANVA
+                          </span>
+                        </div>
+                      )}
                     </td>
                     <td className="px-5 py-4 font-bold text-[#392c35]">
                       Rp{prod.price.toLocaleString("id-ID")}
@@ -295,7 +312,7 @@ export default function AdminProductsPage() {
                       </button>
                     </td>
                     <td className="px-5 py-4 text-right space-x-2 whitespace-nowrap">
-                      {prod.type === "LICENSE_KEY" && (
+                      {prod.type === "LICENSE_KEY" && !prod.canvaInviteUrl && (
                         <Link
                           href={`/admin/inventory?productId=${encodeURIComponent(prod.id)}`}
                           className="inline-block px-3 py-1.5 rounded-lg bg-white hover:bg-[#fff0f3] text-[11px] font-medium text-[#b83d64] border border-[#efdde2] transition"
@@ -414,6 +431,30 @@ export default function AdminProductsPage() {
                     placeholder="Link Google Drive, instruksi, atau kode akses..."
                     className="w-full px-3 py-2 rounded-lg bg-[#fffaf7] border border-[#efdde2] text-[#392c35] placeholder-[#806b76] focus:outline-none focus:border-[#b83d64] text-xs font-mono"
                   />
+                </div>
+              )}
+
+              {type !== "TELEGRAM_FILE" && (
+                <div>
+                  <label
+                    htmlFor="canva-invite-url-input"
+                    className="block font-medium text-[#66515e] mb-1.5"
+                  >
+                    Link Undangan Canva (Opsional — Auto-Claim 1x Pakai)
+                  </label>
+                  <input
+                    id="canva-invite-url-input"
+                    type="url"
+                    value={canvaInviteUrl}
+                    onChange={(e) => setCanvaInviteUrl(e.target.value)}
+                    placeholder="https://www.canva.com/brand/join?token=...&referrer=team-invite"
+                    className="w-full px-3 py-2 rounded-lg bg-[#fffaf7] border border-[#efdde2] text-[#392c35] placeholder-[#806b76] focus:outline-none focus:border-[#b83d64] text-xs font-mono"
+                  />
+                  <p className="mt-1.5 text-[11px] text-[#806b76] leading-relaxed">
+                    Isi jika produk ini Canva Invite agar pembeli wajib input email Canva &amp;
+                    menerima link klaim unik 1x pakai. Perbarui link di sini kapan saja saat token
+                    Canva tim diganti (link lama yang belum diklaim otomatis ikut link baru).
+                  </p>
                 </div>
               )}
 

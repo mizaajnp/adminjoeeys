@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
     try {
       await Promise.race([
         processQrisgateEventNow(eventId, parsed.data.external_order_id),
-        new Promise<void>((resolve) => { inlineTimer = setTimeout(resolve, 5_000); }),
+        new Promise<void>((resolve) => { inlineTimer = setTimeout(resolve, 8_000); }),
       ]);
     } catch (error) {
       console.error("[QRISGATE_WEBHOOK_INLINE_RETRY]", eventId, error);

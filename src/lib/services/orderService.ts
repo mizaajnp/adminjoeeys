@@ -6,6 +6,7 @@ import {
 } from "@/lib/firebase/rtdb";
 import { randomBytes } from "crypto";
 import { validateOrderTransition } from "@/lib/state/orderStateMachine";
+import { isCanvaInviteProduct } from "@/lib/store/canvaInvite";
 import type {
   Product,
   ProductStats,
@@ -207,7 +208,13 @@ export async function releaseStockReservation(
 export async function createOrder(
   telegramUserId: string,
   productId: string,
-  quantity: number = 1
+  quantity: number = 1,
+  metadata?: {
+    source?: "TELEGRAM" | "WEB";
+    customerContact?: string | null;
+    customerEmail?: string | null;
+    webAccessTokenHash?: string | null;
+  }
 ): Promise<Order> {
   const product = await getData<Product>(`products/${productId}`);
   if (!product || !product.active) {
@@ -228,13 +235,17 @@ export async function createOrder(
   const expiresAt = now + ORDER_EXPIRY_DURATION_MS;
 
   let stockIds: string[] = [];
-  if (product.type === "LICENSE_KEY") {
+  if (product.type === "LICENSE_KEY" && !isCanvaInviteProduct(product)) {
     stockIds = await reserveStockForOrder(productId, orderId, qty);
   }
 
   const newOrder: Order = {
     orderId,
     telegramUserId,
+    ...(metadata?.source ? { source: metadata.source } : {}),
+    ...(metadata?.customerContact ? { customerContact: metadata.customerContact } : {}),
+    ...(metadata?.customerEmail ? { customerEmail: metadata.customerEmail } : {}),
+    ...(metadata?.webAccessTokenHash ? { webAccessTokenHash: metadata.webAccessTokenHash } : {}),
     productId: product.id,
     productNameSnapshot: product.name,
     productTypeSnapshot: product.type,

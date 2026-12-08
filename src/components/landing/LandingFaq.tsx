@@ -4,11 +4,26 @@ import { useState } from "react";
 import { Plus } from "lucide-react";
 
 const FAQS = [
-  { q: "Gimana cara belanja di j0eeys?", a: "Buka bot Telegram @j0eeys_bot, ketik /start, lalu pilih menu Katalog Produk. Pilih produk yang kamu mau dan klik Beli Sekarang. Bot akan mengirimkan QRIS untuk pembayaranmu." },
-  { q: "Bisa bayar pakai apa aja?", a: "Kamu bisa menggunakan mobile banking atau e-wallet yang mendukung QRIS, seperti BCA mobile, Livin’ by Mandiri, BRImo, GoPay, OVO, DANA, dan ShopeePay. Cukup scan QRIS yang dikirim bot dan selesaikan pembayaran." },
-  { q: "Kapan produknya dikirim?", a: "Produk dikirim otomatis ke chat Telegram setelah pembayaran terverifikasi. Detail akun, lisensi, atau file bisa langsung kamu temukan di percakapan dengan bot." },
-  { q: "Kalau ada kendala, harus hubungi siapa?", a: "Buka menu Bantuan & Support di bot Telegram untuk menghubungi layanan bantuan. Sertakan detail pesanan dan kendala yang kamu alami agar lebih mudah dibantu. Ketentuan garansi mengikuti produk yang kamu beli." },
-  { q: "Bisa belanja tengah malam juga?", a: "Bisa! Bot melayani pembelian otomatis selama 24 jam, setiap hari. Kamu dapat memilih produk, membayar, dan menerima pesanan tanpa menunggu konfirmasi admin." },
+  {
+    q: "Bagaimana cara order langsung di web tanpa Telegram?",
+    a: "Pilih produk di katalog halaman utama lalu klik Beli Sekarang. Tentukan jumlah unit dan lanjutkan ke pembayaran QRIS. Setelah QRIS dibayar, detail akun atau lisensi langsung tampil otomatis di halaman pesanan Anda dengan tombol Salin & Download .txt.",
+  },
+  {
+    q: "Apakah tetap bisa pesan lewat bot Telegram?",
+    a: "Bisa. Anda tetap dapat memesan melalui bot resmi @j0eeys_bot di Telegram kapan saja, terutama untuk produk berbentuk file Telegram atau jika Anda ingin riwayat pesanan tersimpan langsung di chat Telegram.",
+  },
+  {
+    q: "Metode pembayaran apa saja yang didukung?",
+    a: "Pembayaran diproses menggunakan QRIS yang kompatibel dengan seluruh aplikasi perbankan dan dompet digital di Indonesia, termasuk BCA mobile, Livin’ by Mandiri, BRImo, BNI Mobile, GoPay, OVO, DANA, dan ShopeePay.",
+  },
+  {
+    q: "Berapa lama waktu pengiriman produk setelah bayar?",
+    a: "Sistem bekerja secara otomatis 24/7. Segera setelah pembayaran QRIS terverifikasi sesuai nominal tepat termasuk kode unik, produk langsung dikirim ke layar halaman order web atau ke chat Telegram Anda dalam hitungan detik.",
+  },
+  {
+    q: "Bagaimana jika halaman order web tidak sengaja tertutup setelah bayar?",
+    a: "Buka kembali katalog pada browser yang sama untuk melihat daftar 'Pesanan Web Terakhir', atau simpan link halaman order Anda. Jika butuh bantuan, hubungi support via bot @j0eeys_bot dengan menyertakan Order ID.",
+  },
 ];
 
 export default function LandingFaq() {
@@ -17,7 +32,35 @@ export default function LandingFaq() {
     <div className="faq-list">
       {FAQS.map((faq, index) => {
         const isOpen = openIndex === index;
-        return <div key={faq.q} className={`faq-item ${isOpen ? "faq-open" : ""}`}><h3><button id={`faq-question-${index}`} type="button" onClick={() => setOpenIndex(isOpen ? null : index)} aria-expanded={isOpen} aria-controls={`faq-answer-${index}`}><span>{faq.q}</span><Plus size={18} className={isOpen ? "faq-plus is-open" : "faq-plus"} aria-hidden="true" /></button></h3><div id={`faq-answer-${index}`} role="region" aria-labelledby={`faq-question-${index}`} hidden={!isOpen} className="faq-answer">{faq.a}</div></div>;
+        return (
+          <div key={faq.q} className={`faq-item ${isOpen ? "faq-open" : ""}`}>
+            <h3>
+              <button
+                id={`faq-question-${index}`}
+                type="button"
+                onClick={() => setOpenIndex(isOpen ? null : index)}
+                aria-expanded={isOpen}
+                aria-controls={`faq-answer-${index}`}
+              >
+                <span>{faq.q}</span>
+                <Plus
+                  size={18}
+                  className={isOpen ? "faq-plus is-open" : "faq-plus"}
+                  aria-hidden="true"
+                />
+              </button>
+            </h3>
+            <div
+              id={`faq-answer-${index}`}
+              role="region"
+              aria-labelledby={`faq-question-${index}`}
+              hidden={!isOpen}
+              className="faq-answer"
+            >
+              {faq.a}
+            </div>
+          </div>
+        );
       })}
     </div>
   );

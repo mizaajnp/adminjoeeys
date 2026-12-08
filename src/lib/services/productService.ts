@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { getData, updatePaths, logAudit } from "@/lib/firebase/rtdb";
+import { extractCanvaInviteUrl } from "@/lib/store/canvaInvite";
 import {
   ProductTypeSchema,
   type Product,
@@ -16,6 +17,16 @@ export const CreateProductInputSchema = z.object({
   active: z.boolean().default(true),
   telegramFileId: z.string().nullable().optional(),
   textPayload: z.string().nullable().optional(),
+  canvaInviteUrl: z
+    .string()
+    .trim()
+    .nullable()
+    .optional()
+    .transform((val) => (val && val.length > 0 ? val : null))
+    .refine((val) => val === null || extractCanvaInviteUrl(val) !== null, {
+      message:
+        "Link undangan Canva harus berupa URL valid (https://www.canva.com/brand/join?token=...)",
+    }),
 });
 
 export type CreateProductInput = z.infer<typeof CreateProductInputSchema>;
@@ -105,6 +116,7 @@ export async function createProduct(
     active: validated.active ?? true,
     telegramFileId: validated.telegramFileId || null,
     textPayload: validated.textPayload || null,
+    canvaInviteUrl: validated.canvaInviteUrl || null,
     createdAt: now,
     updatedAt: now,
   };
@@ -153,6 +165,7 @@ export async function updateProduct(
     ...(validated.active !== undefined ? { active: validated.active } : {}),
     ...(validated.telegramFileId !== undefined ? { telegramFileId: validated.telegramFileId } : {}),
     ...(validated.textPayload !== undefined ? { textPayload: validated.textPayload } : {}),
+    ...(validated.canvaInviteUrl !== undefined ? { canvaInviteUrl: validated.canvaInviteUrl || null } : {}),
     updatedAt: now,
   };
 

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { safeSecretEquals } from "@/lib/security/timing";
 import { runPaymentWorkerTick } from "@/lib/services/reconciliationService";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ export async function POST(request: NextRequest) {
   const providedSecret =
     cronHeader || (authHeader ? authHeader.replace("Bearer ", "").trim() : "");
 
-  if (!expectedSecret || providedSecret !== expectedSecret) {
+  if (!safeSecretEquals(providedSecret, expectedSecret)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

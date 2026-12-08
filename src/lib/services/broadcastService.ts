@@ -58,17 +58,29 @@ export async function sendBroadcastNotification(
     throw new Error("Tidak ada penerima notifikasi yang ditemukan");
   }
 
-  // Format message text
-  const formattedText =
-    `📢 <b>${title}</b>\n\n` +
-    `${message}\n\n` +
-    `<i>Pesan resmi dari Administrator Toko.</i>`;
+const escapeHtml = (value: string) =>
+  value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-  // Format optional CTA button
+  // Format optional CTA button first so invalid URLs abort before sending
   let keyboard: InlineKeyboard | undefined;
   if (buttonText && buttonUrl) {
-    keyboard = new InlineKeyboard().url(buttonText, buttonUrl);
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(buttonUrl);
+    } catch {
+      throw new Error("URL tombol CTA tidak valid");
+    }
+    if (parsedUrl.protocol !== "https:" && parsedUrl.protocol !== "http:") {
+      throw new Error("URL tombol CTA harus menggunakan http:// atau https://");
+    }
+    keyboard = new InlineKeyboard().url(buttonText, parsedUrl.toString());
   }
+
+  // Format message text
+  const formattedText =
+    `📢 <b>${escapeHtml(title)}</b>\n\n` +
+    `${escapeHtml(message)}\n\n` +
+    `<i>Pesan resmi dari Administrator Toko.</i>`;
 
   let sentCount = 0;
   let failedCount = 0;

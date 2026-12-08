@@ -108,6 +108,18 @@ describe("QRISGate checkout → webhook → durable worker → Telegram", () => 
     expect((await initiatePaymentForOrder(order.orderId)).checkoutUrl).toBe(checkoutUrl);
     expect(qrisgate.createPayment).toHaveBeenCalledTimes(1);
   });
+  it.each([
+    [" @store_bot ", "https://store.example/catalog", "https://t.me/store_bot"],
+    [" ", " https://store.example/catalog ", "https://store.example/"],
+    ["", "", undefined],
+    [undefined, undefined, undefined],
+    [undefined, "store.example", undefined],
+  ])("creates checkout with BOT_USERNAME=%s and APP_URL=%s", async (username, appUrl, returnUrl) => {
+    vi.stubEnv("BOT_USERNAME", username);
+    vi.stubEnv("APP_URL", appUrl);
+    await expect(makeOrder()).resolves.toHaveProperty("payment.status", "PENDING");
+    expect(qrisgate.createPayment).toHaveBeenCalledWith(expect.objectContaining({ returnUrl }));
+  });
   it.each([1.5, 0, -1, 101])("rejects invalid quantity %s without calling gateway", async (qty) => {
     await expect(makeOrder(qty)).rejects.toThrow();
     expect(qrisgate.createPayment).not.toHaveBeenCalled();

@@ -36,6 +36,7 @@ export interface Product {
   active: boolean;
   telegramFileId?: string | null;
   textPayload?: string | null;
+  canvaInviteUrl?: string | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -97,6 +98,10 @@ export type OrderStatus = z.infer<typeof OrderStatusSchema>;
 export interface Order {
   orderId: string; // TG-YYYYMMDD + 128-bit random ID (legacy orders have 6 characters)
   telegramUserId: string;
+  source?: "TELEGRAM" | "WEB";
+  customerContact?: string | null;
+  customerEmail?: string | null;
+  webAccessTokenHash?: string | null;
   productId: string;
   productNameSnapshot: string;
   productTypeSnapshot: ProductType;
@@ -140,6 +145,7 @@ export interface PaymentRecord {
   pollUntil?: number;
   pollingStoppedAt?: number | null;
   checkFailures?: number;
+  lastManualCheckAt?: number | null;
   status: PaymentStatus;
   qrisPayload?: string | null;
   paymentMethod?: "QRIS" | "BANK_TRANSFER" | "ANY";
@@ -167,12 +173,28 @@ export interface FulfillmentRecord {
   stockIds?: string[];
   status: FulfillmentStatus;
   deliveredPayload?: string | null;
+  claimUrl?: string | null;
   telegramMessageId?: number | null;
   error?: string | null;
   attempts: number;
   createdAt: number;
   updatedAt: number;
   deliveredAt?: number | null;
+}
+
+export interface InviteClaimRecord {
+  tokenHash: string;
+  orderId: string;
+  productId: string;
+  productName: string;
+  customerEmail: string | null;
+  maxUses: number;
+  usedCount: number;
+  targetUrl: string;
+  createdAt: number;
+  expiresAt: number;
+  lastClaimedAt?: number | null;
+  claimedByEmails?: string[];
 }
 
 // --- Audit Log ---

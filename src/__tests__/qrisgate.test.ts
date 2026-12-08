@@ -72,6 +72,12 @@ describe("QRISGate server API adapter", () => {
     await expect(provider.createPayment(input)).rejects.toThrow("QRISGATE_API_KEY");
     expect(fetchMock).not.toHaveBeenCalled();
   });
+  it("omits the optional return URL when it is unavailable", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ data: checkout() }));
+    vi.stubGlobal("fetch", fetchMock);
+    await provider.createPayment({ ...input, returnUrl: undefined });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).not.toHaveProperty("return_url");
+  });
   it("requests the provider PNG for a QRIS payment and returns it unchanged", async () => {
     const fetchMock = vi.fn().mockResolvedValue(Response.json({ data: {
       ...checkout(), payment_method: "QRIS", qr_image_base64: providerPngDataUrl,

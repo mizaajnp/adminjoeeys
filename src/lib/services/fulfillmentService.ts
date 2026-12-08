@@ -1,3 +1,4 @@
+import { randomBytes } from "crypto";
 import { bot } from "@/lib/telegram/bot";
 import {
   getData,
@@ -5,11 +6,20 @@ import {
   runTransaction,
   logAudit,
 } from "@/lib/firebase/rtdb";
-import { getOrderById, setOrderStatus } from "./orderService";
+import {
+  buildClaimUrl,
+  CLAIM_EXPIRY_MS,
+  formatCanvaClaimPayload,
+  getProductCanvaInviteUrl,
+  hashClaimToken,
+  isCanvaInviteProduct,
+} from "@/lib/store/canvaInvite";
+import { getOrderById, releaseStockReservation, setOrderStatus } from "./orderService";
 import { InlineKeyboard } from "grammy";
 import type {
   FulfillmentRecord,
   InventoryItem,
+  InviteClaimRecord,
   Product,
   ProductStats,
 } from "@/types/database";
@@ -99,12 +109,73 @@ export async function executeFulfillment(
   try {
     await setOrderStatus(orderId, "FULFILLING");
     let payloadToDeliver = "";
+    let claimUrl: string | null = null;
     const product = await getData<Product>(`products/${order.productId}`);
     if (!product || (order.productTypeSnapshot === "TELEGRAM_FILE" && !product.telegramFileId)) {
       throw new Error("Konten produk untuk fulfillment tidak tersedia");
     }
 
-    if (order.productTypeSnapshot === "LICENSE_KEY") {
+    if (product && isCanvaInviteProduct(product)) {
+      const canvaUrl = getProductCanvaInviteUrl(product)!;
+      const maxUses = Math.max(1, order.quantity ?? 1);
+
+      // The product may have been switched to Canva auto-claim after this order
+      // reserved inventory. Return that stock so it is not stuck as RESERVED.
+      const reservedStock = order.stockIds || (order.stockId ? [order.stockId] : []);
+      if (reservedStock.length > 0) {
+        await releaseStockReservation(order.productId, reservedStock, orderId);
+      }
+      const existingClaim = await getData<{
+        tokenHash: string;
+        claimUrl: string;
+      }>(`inviteClaimsByOrder/${orderId}`);
+
+      if (existingClaim?.claimUrl) {
+        claimUrl = existingClaim.claimUrl;
+      } else {
+        const rawToken = randomBytes(32).toString("hex");
+        const tokenHash = hashClaimToken(rawToken);
+        claimUrl = buildClaimUrl(rawToken);
+
+        const claimRecord: InviteClaimRecord = {
+          tokenHash,
+          orderId,
+          productId: order.productId,
+          productName: order.productNameSnapshot,
+          customerEmail: order.customerEmail || null,
+          maxUses,
+          usedCount: 0,
+          targetUrl: canvaUrl,
+          createdAt: now,
+          expiresAt: now + CLAIM_EXPIRY_MS,
+          lastClaimedAt: null,
+        };
+
+        await updatePaths({
+          [`inviteClaims/${tokenHash}`]: claimRecord,
+          [`inviteClaimsByOrder/${orderId}`]: {
+            tokenHash,
+            claimUrl,
+            customerEmail: order.customerEmail || null,
+            maxUses,
+            createdAt: now,
+          },
+        });
+
+        await logAudit("CANVA_CLAIM_CREATED", "system", `order:${orderId}`, {
+          productId: order.productId,
+          customerEmail: order.customerEmail || null,
+          maxUses,
+        });
+      }
+
+      payloadToDeliver = formatCanvaClaimPayload(
+        product.canvaInviteUrl ? canvaUrl : (product.textPayload || canvaUrl),
+        claimUrl,
+        order.customerEmail || null,
+        maxUses
+      );
+    } else if (order.productTypeSnapshot === "LICENSE_KEY") {
       const stockList = order.stockIds || (order.stockId ? [order.stockId] : []);
       if (stockList.length === 0) {
         throw new Error("Order tidak memiliki item stockId yang terasosiasi");
@@ -161,40 +232,46 @@ export async function executeFulfillment(
       payloadToDeliver = product?.textPayload || "Akses produk digital";
     }
 
-    // 3. Send Telegram delivery message to buyer
+    // 3. Deliver via web storage (for WEB orders) or Telegram chat (for TELEGRAM orders)
     let sentMessageId: number | null = null;
-    const keyboard = new InlineKeyboard()
-      .text("📦 Pesanan Saya", "menu_my_orders")
-      .row()
-      .text("🛍 Belanja Lagi", "menu_catalog");
-
-    if (order.productTypeSnapshot === "TELEGRAM_FILE" && product?.telegramFileId) {
-      const caption = `✅ <b>PEMBAYARAN DITERIMA &amp; PRODUK DIKIRIM!</b>\n\n` +
-        `🧾 <b>Order:</b> <code>#${order.orderId}</code>\n` +
-        `📦 <b>Produk:</b> ${escapeHtml(order.productNameSnapshot)}\n` +
-        `💵 <b>Total:</b> Rp${order.totalAmount ?? order.amount}\n\n` +
-        `<i>File produk digital Anda telah terlampir di atas. Terima kasih atas pembelian Anda!</i>`;
-
-      const msg = await bot.api.sendDocument(
-        order.telegramUserId,
-        product.telegramFileId,
-        { caption, parse_mode: "HTML", reply_markup: keyboard }
-      );
-      sentMessageId = msg.message_id;
+    if (order.source === "WEB") {
+      if (order.productTypeSnapshot === "TELEGRAM_FILE") {
+        throw new Error("Produk TELEGRAM_FILE tidak mendukung pengiriman web langsung");
+      }
     } else {
-      const text = `✅ <b>PEMBAYARAN DITERIMA &amp; PRODUK DIKIRIM!</b>\n\n` +
-        `🧾 <b>Order:</b> <code>#${order.orderId}</code>\n` +
-        `📦 <b>Produk:</b> ${escapeHtml(order.productNameSnapshot)}\n` +
-        `💵 <b>Total:</b> Rp${order.totalAmount ?? order.amount}\n\n` +
-        `🔑 <b>Detail Akun / Lisensi / Akses Anda:</b>\n` +
-        `<pre>${escapeHtml(payloadToDeliver)}</pre>\n\n` +
-        `⚠️ <i>Simpan data ini dengan aman. Jika ada kendala pemakaian, hubungi CS kami. Terima kasih atas pembelian Anda!</i>`;
+      const keyboard = new InlineKeyboard()
+        .text("📦 Pesanan Saya", "menu_my_orders")
+        .row()
+        .text("🛍 Belanja Lagi", "menu_catalog");
 
-      const msg = await bot.api.sendMessage(order.telegramUserId, text, {
-        parse_mode: "HTML",
-        reply_markup: keyboard,
-      });
-      sentMessageId = msg.message_id;
+      if (order.productTypeSnapshot === "TELEGRAM_FILE" && product?.telegramFileId) {
+        const caption = `✅ <b>PEMBAYARAN DITERIMA &amp; PRODUK DIKIRIM!</b>\n\n` +
+          `🧾 <b>Order:</b> <code>#${order.orderId}</code>\n` +
+          `📦 <b>Produk:</b> ${escapeHtml(order.productNameSnapshot)}\n` +
+          `💵 <b>Total:</b> Rp${order.totalAmount ?? order.amount}\n\n` +
+          `<i>File produk digital Anda telah terlampir di atas. Terima kasih atas pembelian Anda!</i>`;
+
+        const msg = await bot.api.sendDocument(
+          order.telegramUserId,
+          product.telegramFileId,
+          { caption, parse_mode: "HTML", reply_markup: keyboard }
+        );
+        sentMessageId = msg.message_id;
+      } else {
+        const text = `✅ <b>PEMBAYARAN DITERIMA &amp; PRODUK DIKIRIM!</b>\n\n` +
+          `🧾 <b>Order:</b> <code>#${order.orderId}</code>\n` +
+          `📦 <b>Produk:</b> ${escapeHtml(order.productNameSnapshot)}\n` +
+          `💵 <b>Total:</b> Rp${order.totalAmount ?? order.amount}\n\n` +
+          `🔑 <b>Detail Akun / Lisensi / Akses Anda:</b>\n` +
+          `<pre>${escapeHtml(payloadToDeliver)}</pre>\n\n` +
+          `⚠️ <i>Simpan data ini dengan aman. Jika ada kendala pemakaian, hubungi CS kami. Terima kasih atas pembelian Anda!</i>`;
+
+        const msg = await bot.api.sendMessage(order.telegramUserId, text, {
+          parse_mode: "HTML",
+          reply_markup: keyboard,
+        });
+        sentMessageId = msg.message_id;
+      }
     }
 
     // 4. Update fulfillment to SENT and order to COMPLETED
@@ -206,6 +283,7 @@ export async function executeFulfillment(
       stockId: order.stockId || null,
       status: "SENT",
       deliveredPayload: payloadToDeliver,
+      ...(claimUrl ? { claimUrl } : {}),
       telegramMessageId: sentMessageId,
       error: null,
       attempts: claimResult.snapshot.attempts,
@@ -223,6 +301,7 @@ export async function executeFulfillment(
     await logAudit("FULFILLMENT_SUCCESS", "system", `order:${orderId}`, {
       sentMessageId,
       productType: order.productTypeSnapshot,
+      channel: order.source || "TELEGRAM",
     });
 
     return completedFulfillment;

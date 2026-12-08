@@ -120,7 +120,7 @@ export class QrisgatePaymentProvider {
   }
 
   async createPayment(input: {
-    orderId: string; amount: number; customerName: string; returnUrl: string;
+    orderId: string; amount: number; customerName: string; returnUrl?: string;
     paymentMethod?: QrisgateMethod; bankCode?: string; includeQrImage?: boolean;
   }): Promise<QrisgateCheckout> {
     rupiah.parse(input.amount);
@@ -128,7 +128,7 @@ export class QrisgatePaymentProvider {
       external_order_id: input.orderId,
       amount: input.amount,
       customer_name: input.customerName,
-      return_url: input.returnUrl,
+      ...(input.returnUrl ? { return_url: input.returnUrl } : {}),
       payment_method: QrisgateMethodSchema.parse(input.paymentMethod || "ANY"),
       ...(input.includeQrImage ? { include_qr_image: true } : {}),
       ...(input.bankCode ? { bank_code: input.bankCode } : {}),

@@ -5,6 +5,7 @@ import { getOrderById, setOrderStatus } from "@/lib/services/orderService";
 import { checkoutForTelegramUser, getPaymentByOrderId } from "@/lib/services/paymentService";
 import { processQrisgateFulfillmentForOrder, syncQrisgateOrder } from "@/lib/services/qrisgateService";
 import { QrisgateError } from "@/lib/payment/qrisgate";
+import { isCanvaInviteProduct } from "@/lib/store/canvaInvite";
 import { decodeQrisImage } from "@/lib/telegram/qrImage";
 import type { TelegramUser, Order, Product } from "@/types/database";
 
@@ -63,16 +64,18 @@ function buildProductDetailPayload(
   product: Product & { stats: { available: number; reserved: number; sold: number } },
   userId: string
 ) {
-  const isLicenseKey = product.type === "LICENSE_KEY";
+  const isCanvaAutoClaim = isCanvaInviteProduct(product);
+  const isLicenseKey = product.type === "LICENSE_KEY" && !isCanvaAutoClaim;
   const availableStock = product.stats?.available || 0;
   const isAvailable = !isLicenseKey || availableStock > 0;
 
-  const fulfillmentTypeDesc =
-    product.type === "LICENSE_KEY"
-      ? "Kunci Lisensi / Akun Unik (Instan)"
-      : product.type === "TEXT"
-      ? "Link / Panduan Teks (Instan)"
-      : "File Dokumen Telegram (Instan)";
+  const fulfillmentTypeDesc = isCanvaAutoClaim
+    ? "Undangan Canva Otomatis (Link Klaim 1x Pakai)"
+    : product.type === "LICENSE_KEY"
+    ? "Kunci Lisensi / Akun Unik (Instan)"
+    : product.type === "TEXT"
+    ? "Link / Panduan Teks (Instan)"
+    : "File Dokumen Telegram (Instan)";
 
   const stockDesc = isLicenseKey
     ? isAvailable
@@ -213,7 +216,7 @@ bot.callbackQuery("menu_catalog", async (ctx) => {
   const keyboard = new InlineKeyboard();
 
   activeProducts.forEach((p) => {
-    const isAvailable = p.type !== "LICENSE_KEY" || (p.stats.available || 0) > 0;
+    const isAvailable = p.type !== "LICENSE_KEY" || isCanvaInviteProduct(p) || (p.stats.available || 0) > 0;
     const stockTag = isAvailable ? `(Rp${p.price.toLocaleString("id-ID")})` : "❌ HABIS";
 
     keyboard
@@ -393,7 +396,7 @@ bot.on("message:text", async (ctx) => {
     });
   }
 
-  const isLicenseKey = product.type === "LICENSE_KEY";
+  const isLicenseKey = product.type === "LICENSE_KEY" && !isCanvaInviteProduct(product);
   const availableStock = product.stats?.available || 0;
 
   if (isLicenseKey) {

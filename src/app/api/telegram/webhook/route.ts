@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { webhookCallback } from "grammy";
+import { safeSecretEquals } from "@/lib/security/timing";
 import { bot } from "@/lib/telegram/bot";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +12,7 @@ export async function POST(request: NextRequest) {
   if (!expectedSecret) {
     return NextResponse.json({ error: "Telegram webhook belum dikonfigurasi" }, { status: 503 });
   }
-  if (secretHeader !== expectedSecret) {
+  if (!safeSecretEquals(secretHeader, expectedSecret)) {
     console.warn("[TELEGRAM_WEBHOOK_UNAUTHORIZED] Invalid secret token received");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
